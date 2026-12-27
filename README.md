@@ -2,8 +2,8 @@
 
 **Can your customer finish the purchase without a mouse?**
 
-Checkpath tries to buy something in an online shop using only the keyboard, and reports
-where it gets stuck.
+Checkpath tries to buy something in an online shop using only the keyboard. When it gets
+stuck, it reports the step and the element in the way.
 
 [![CI](https://github.com/muddasir03/checkpath/actions/workflows/ci.yml/badge.svg)](https://github.com/muddasir03/checkpath/actions/workflows/ci.yml)
 
@@ -14,7 +14,10 @@ the delivery options are clickable `div`s that the Tab key never reaches.
 
 ```text
 Result: blocked
-Blocked at: Delivery method. Tab never reached a radio named "Standard delivery".
+Blocked at: Delivery method
+Element:    fieldset > div:nth-of-type(2)
+HTML:       <div class="option">○ Standard delivery</div>
+Reason:     A mouse can click it, but the keyboard cannot reach it.
 ```
 
 ## Why
@@ -26,12 +29,12 @@ that assistive technology depends on.
 
 ## Status
 
-Early development. Part 1 of 6 is complete.
+Early development. Parts 1 and 2 of 6 are complete.
 
 | Part | Work | Status |
 |---|---|---|
 | 1 | Demo shop and keyboard journey | Done |
-| 2 | Name the element that causes the block | Planned |
+| 2 | Name the element that causes the block | Done |
 | 3 | AI agent for shops without a written script | Planned |
 | 4 | Suggest a fix, repeat the test, replay | Planned |
 | 5 | Test on an open-source shop | Planned |
@@ -80,6 +83,7 @@ flowchart LR
     D -- No --> F{Has Tab come<br>full circle?}
     F -- No --> A
     F -- Yes --> G[Blocked]
+    G --> H[Look for the element<br>that caused it]
     E --> A
 ```
 
@@ -88,10 +92,25 @@ flowchart LR
 - A radio group is a single Tab stop. The search moves inside it with the arrow keys.
 - A safety limit on Tab presses produces `error`, never `blocked`.
 
+### Finding the cause
+
+After a `blocked` result, Checkpath:
+
+1. Finds the elements that show the wanted name, ignoring symbols such as `○`.
+2. Keeps those that listen for the mouse.
+3. Rules out anything Tab reached, including an element inside or around it.
+4. Names the element only if exactly one is left. Otherwise it says `cause not found`.
+
+The selector and HTML are also saved in `result.json`. They point to the element in the
+page, not to the line in your source code.
+
+### Project layout
+
 | Folder | Job |
 |---|---|
 | [`src/browser`](src/browser) | Reads the focused control from Chromium |
 | [`src/journey`](src/journey) | Keyboard actions, the journey and the runner |
+| [`src/detect`](src/detect) | Finds the element that causes a block |
 | [`src/cli`](src/cli) | The command line |
 | [`demo-shop`](demo-shop) | A React shop with a fault that can be switched on |
 | [`tests`](tests) | Unit tests and full browser journeys |
@@ -111,6 +130,9 @@ npm test
   reader and cannot replace testing with disabled people.
 - A pass means only that this journey could be completed. It does not mean a page is
   accessible or legally compliant.
+- The cause is found only if the element shows the wanted text and has its own mouse
+  listener. Icon buttons, click handling on a parent, iframes and shadow DOM are not
+  covered.
 - Searching a radio group selects choices as it goes, which could change an earlier
   choice on a page with several groups.
 - Run it only on the demo shop, software installed locally, or a website whose owner
