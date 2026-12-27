@@ -2,7 +2,7 @@
   "name": "checkpath",
   "version": "0.1.0",
   "private": true,
-  "description": "Checks whether a keyboard-only customer can get through a checkout.",
+  "description": "Checks whether a blind customer can get through a checkout, using only the keyboard.",
   "type": "module",
   "bin": {
     "checkpath": "src/cli/main.ts"

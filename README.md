@@ -1,16 +1,22 @@
 # Checkpath
 
-**Can your customer finish the purchase without a mouse?**
+**Can a blind customer finish your checkout?**
 
-Checkpath tries to buy something in an online shop using only the keyboard. When it gets
-stuck, it reports the step and the element in the way.
+Many blind people shop online with a **screen reader**, which reads the page aloud, and a
+keyboard. A mouse is little use when you cannot see the pointer. If a control only works
+with a mouse, they cannot buy.
+
+Checkpath tries to buy something using only the keyboard. When it gets stuck, it reports
+the step and the element in the way. The same barriers affect people who cannot use a
+mouse for other reasons, such as a motor disability.
 
 [![CI](https://github.com/muddasir03/checkpath/actions/workflows/ci.yml/badge.svg)](https://github.com/muddasir03/checkpath/actions/workflows/ci.yml)
 
 ![A checkout page with two delivery options and a Continue to payment button. Nothing looks wrong, but the delivery options cannot be reached with the keyboard.](docs/faulty-checkout.png)
 
-This checkout looks fine, and it works with a mouse. A keyboard user cannot get past it:
-the delivery options are clickable `div`s that the Tab key never reaches.
+This checkout looks fine, and it works with a mouse. A blind customer using the keyboard
+cannot get past it: the delivery options are clickable `div`s that the Tab key never
+reaches, and nothing announces them as choices.
 
 ```text
 Result: blocked
@@ -25,7 +31,7 @@ Reason:     A mouse can click it, but the keyboard cannot reach it.
 Accessibility scanners check a page against rules. Checkpath asks a different question:
 can the task actually be completed? It uses a real Chromium browser, presses real keys
 and reads each focused control from the accessibility tree, the description of the page
-that assistive technology depends on.
+that screen readers depend on.
 
 ## Status
 
