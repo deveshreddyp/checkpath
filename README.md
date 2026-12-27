@@ -115,3 +115,7 @@ npm test
   choice on a page with several groups.
 - Run it only on the demo shop, software installed locally, or a website whose owner
   has agreed in writing. The tool does not yet enforce this.
+
+## License
+
+[MIT](LICENSE)
