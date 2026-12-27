@@ -83,6 +83,28 @@ describe('the keyboard journey', () => {
     }
   });
 
+  it('is blocked at the cart when the button has no name, and blames nothing', async () => {
+    const result = await run(`${shopUrl}?fault=unnamed-button`, 'unnamed');
+
+    expect(result.status).toBe('blocked');
+    expect(result.blockedAt?.task).toBe('Cart');
+    expect(result.blockedAt?.selector).toBeUndefined();
+  });
+
+  it('is blocked after the email field when Tab is trapped, and blames nothing', async () => {
+    const result = await run(`${shopUrl}?fault=keyboard-trap`, 'trap');
+
+    expect(result.status).toBe('blocked');
+    expect(result.blockedAt?.task).toBe('Delivery method');
+    expect(result.blockedAt?.selector).toBeUndefined();
+  });
+
+  it('raises no alarm for a clickable card around a real radio button', async () => {
+    const result = await run(`${shopUrl}?harmless=clickable-card`, 'card');
+
+    expect(result.status).toBe('passed');
+  });
+
   it('reports a tool error when the shop is not running', async () => {
     const result = await run(await deadUrl(), 'down');
 

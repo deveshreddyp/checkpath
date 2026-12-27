@@ -1,13 +1,20 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium, errors, type CDPSession, type Page } from 'playwright';
-import { readFocused } from '../browser/accessibility.ts';
+import { createKeyboard } from '../browser/keyboard.ts';
+import { isLocal, refusal, stayLocal } from '../browser/safety.ts';
 import { findCause } from '../detect/findCause.ts';
 import { Blocked } from './actions.ts';
 import { finalPage, tasks } from './buyOneCup.ts';
-import type { Focused, Keyboard, Result } from './types.ts';
+import type { Result } from './types.ts';
 
-export type Options = { url: string; goal: string; outputDir: string };
+export type Options = {
+  url: string;
+  goal: string;
+  outputDir: string;
+  /** Set only when the owner of a website elsewhere has agreed in writing. */
+  allowRemote?: boolean;
+};
 
 async function showsPage(page: Page, heading: string): Promise<boolean> {
   try {
@@ -21,21 +28,24 @@ async function showsPage(page: Page, heading: string): Promise<boolean> {
 }
 
 /** Runs the journey and writes `result.json` and one screenshot per key press. */
-export async function runJourney({ url, goal, outputDir }: Options): Promise<Result> {
+export async function runJourney(options: Options): Promise<Result> {
+  const { url, goal, outputDir, allowRemote = false } = options;
   const result: Result = { goal, status: 'error', steps: [] };
   await mkdir(join(outputDir, 'screenshots'), { recursive: true });
   let browser;
   let task = '';
   let cdp: CDPSession | undefined;
+  let refused: () => string | undefined = () => undefined;
 
   try {
+    if (!allowRemote && !isLocal(url)) throw new Error(refusal(url));
     browser = await chromium.launch();
     const page = await browser.newPage();
     const session = await page.context().newCDPSession(page);
     cdp = session;
+    if (!allowRemote) refused = await stayLocal(session);
 
-    const record = async (key: string): Promise<Focused | null> => {
-      const focused = await readFocused(session);
+    const keyboard = createKeyboard(page, session, async (key, focused) => {
       const number = String(result.steps.length + 1).padStart(3, '0');
       const screenshot = join('screenshots', `${number}.png`);
       await page.screenshot({ path: join(outputDir, screenshot) });
@@ -47,19 +57,7 @@ export async function runJourney({ url, goal, outputDir }: Options): Promise<Res
         ...(focused?.state && { state: focused.state }),
         screenshot,
       });
-      return focused;
-    };
-
-    const keyboard: Keyboard = {
-      press: async (key) => {
-        await page.keyboard.press(key);
-        return record(key);
-      },
-      type: async (text) => {
-        await page.keyboard.type(text);
-        return record(`type "${text}"`);
-      },
-    };
+    });
 
     const response = await page.goto(url);
     if (!response?.ok()) throw new Error(`The page answered with status ${response?.status()}.`);
@@ -79,7 +77,11 @@ export async function runJourney({ url, goal, outputDir }: Options): Promise<Res
     }
     result.status = 'passed';
   } catch (error) {
-    if (error instanceof Blocked) {
+    const address = refused();
+    if (address) {
+      // We stopped the page from loading, so whatever followed is not the shop's fault.
+      result.error = refusal(address);
+    } else if (error instanceof Blocked) {
       result.status = 'blocked';
       result.blockedAt = { task, reason: error.message };
       if (error.missed && cdp) {

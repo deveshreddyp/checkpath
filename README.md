@@ -83,6 +83,21 @@ Each run writes `result.json` and one screenshot per key press to `output/`.
 
 The journey stops on the payment page. It never places an order.
 
+### Cases in the demo shop
+
+| Add to the address | What is wrong | Result |
+|---|---|---|
+| `?fault=delivery` | Delivery options are clickable `div`s | `blocked`, element named |
+| `?fault=unnamed-button` | The checkout button is only an icon, with no name | `blocked`, cause not found |
+| `?fault=keyboard-trap` | Tab cannot leave the email field | `blocked`, cause not found |
+| `?harmless=clickable-card` | Nothing: a clickable card around a real radio button | `passed` |
+
+### Safety
+
+Checkpath opens only addresses on your own computer, and also refuses redirects and
+links that lead elsewhere. For another website, add `--i-have-permission`, and only if
+its owner has agreed in writing.
+
 ## How it works
 
 ```mermaid
@@ -144,10 +159,10 @@ npm test
 - The cause is found only if the element shows the wanted text and has its own mouse
   listener. Icon buttons, click handling on a parent, iframes and shadow DOM are not
   covered.
-- Searching a radio group selects choices as it goes, which could change an earlier
-  choice on a page with several groups.
-- Run it only on the demo shop, software installed locally, or a website whose owner
-  has agreed in writing. The tool does not yet enforce this.
+- A radio group is passed over untouched only if its choices can be read from standard
+  HTML or ARIA markup. Other custom groups are walked, which selects their choices.
+- The safety guard covers the pages the journey visits. Files a page loads, such as
+  images and scripts, can still come from elsewhere.
 
 ## License
 

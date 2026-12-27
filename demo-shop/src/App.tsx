@@ -15,7 +15,7 @@ export function App() {
   return (
     <main>
       {page === 'product' && <Product goTo={setPage} />}
-      {page === 'cart' && <Cart goTo={setPage} />}
+      {page === 'cart' && <Cart goTo={setPage} fault={fault} />}
       {page === 'checkout' && <Checkout goTo={setPage} fault={fault} />}
       {page === 'payment' && <Payment />}
     </main>

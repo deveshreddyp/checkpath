@@ -3,19 +3,12 @@ import type { Focused } from '../journey/types.ts';
 
 const STATES = ['checked', 'disabled', 'expanded', 'pressed', 'required', 'invalid'];
 
-/** Reads the focused element's entry in Chromium's accessibility tree. */
-export async function readFocused(cdp: CDPSession): Promise<Focused | null> {
-  const { result } = await cdp.send('Runtime.evaluate', {
-    expression: 'document.activeElement === document.body ? null : document.activeElement',
-  });
-  if (!result.objectId) return null;
-
-  const { node } = await cdp.send('DOM.describeNode', { objectId: result.objectId });
+async function readElement(cdp: CDPSession, objectId: string): Promise<Focused> {
+  const { node } = await cdp.send('DOM.describeNode', { objectId });
   const { nodes } = await cdp.send('Accessibility.getPartialAXTree', {
-    objectId: result.objectId,
+    objectId,
     fetchRelatives: false,
   });
-  await cdp.send('Runtime.releaseObject', { objectId: result.objectId });
 
   const entry = nodes[0];
   const state = (entry?.properties ?? [])
@@ -29,4 +22,45 @@ export async function readFocused(cdp: CDPSession): Promise<Focused | null> {
     name: String(entry?.name?.value ?? ''),
     ...(state && { state }),
   };
+}
+
+/** Reads the focused element's entry in Chromium's accessibility tree. */
+export async function readFocused(cdp: CDPSession): Promise<Focused | null> {
+  const { result } = await cdp.send('Runtime.evaluate', {
+    expression: 'document.activeElement === document.body ? null : document.activeElement',
+  });
+  return result.objectId ? readElement(cdp, result.objectId) : null;
+}
+
+/** Runs in the page. The radio buttons that share a group with the focused one. */
+const GROUP = `(() => {
+  const focused = document.activeElement;
+  if (focused instanceof HTMLInputElement && focused.type === 'radio') {
+    if (!focused.name) return [focused];
+    return [...focused.getRootNode().querySelectorAll('input[type="radio"]')].filter(
+      (radio) => radio.name === focused.name && radio.form === focused.form,
+    );
+  }
+  const group = focused?.closest('[role="radiogroup"]');
+  return group ? [...group.querySelectorAll('[role="radio"]')] : null;
+})()`;
+
+/**
+ * Reads the choices in the focused radio's group without pressing anything, so a group
+ * can be ruled out before an arrow key changes its selection. Null if it cannot tell.
+ */
+export async function readRadioGroup(cdp: CDPSession): Promise<Focused[] | null> {
+  const { result } = await cdp.send('Runtime.evaluate', { expression: GROUP });
+  if (!result.objectId) return null;
+  const { result: properties } = await cdp.send('Runtime.getProperties', {
+    objectId: result.objectId,
+    ownProperties: true,
+  });
+  const choices: Focused[] = [];
+  for (const property of properties) {
+    if (/^\d+$/.test(property.name) && property.value?.objectId) {
+      choices.push(await readElement(cdp, property.value.objectId));
+    }
+  }
+  return choices;
 }

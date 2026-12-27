@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import type { Page } from '../App.tsx';
-import type { Fault } from '../faults.ts';
+import { hasClickableCard, type Fault } from '../faults.ts';
 import { Heading } from './Heading.tsx';
 
 // "Standard" is deliberately second, so the keyboard journey has to use the arrow keys.
@@ -23,17 +23,29 @@ export function Checkout({ goTo, fault }: Props) {
       <Heading>Checkout</Heading>
       <form onSubmit={submit}>
         <label>
-          Email <input type="email" name="email" required />
+          Email{' '}
+          <input
+            type="email"
+            name="email"
+            required
+            // Planted fault: Tab is swallowed, so focus can never leave this field.
+            onKeyDown={(event) => {
+              if (fault === 'keyboard-trap' && event.key === 'Tab') event.preventDefault();
+            }}
+          />
         </label>
         <fieldset>
           <legend>Delivery method</legend>
-          {OPTIONS.map((option) =>
-            fault === 'delivery' ? (
+          {OPTIONS.map((option) => {
+            if (fault === 'delivery') {
               // Planted fault: works with a mouse, but has no role and cannot get keyboard focus.
-              <div key={option} className="option" onClick={() => setDelivery(option)}>
-                {delivery === option ? '◉' : '○'} {option}
-              </div>
-            ) : (
+              return (
+                <div key={option} className="option" onClick={() => setDelivery(option)}>
+                  {delivery === option ? '◉' : '○'} {option}
+                </div>
+              );
+            }
+            const radio = (
               <label key={option} className="option">
                 <input
                   type="radio"
@@ -44,8 +56,16 @@ export function Checkout({ goTo, fault }: Props) {
                 />{' '}
                 {option}
               </label>
-            ),
-          )}
+            );
+            // Harmless: the whole card is clickable, but the real radio is still there.
+            return hasClickableCard(window.location.search) ? (
+              <div key={option} onClick={() => setDelivery(option)}>
+                {radio}
+              </div>
+            ) : (
+              radio
+            );
+          })}
         </fieldset>
         <p role="alert">{error}</p>
         <button type="submit">Continue to payment</button>

@@ -63,12 +63,18 @@ export async function fillIn(keyboard: Keyboard, name: string, text: string) {
 
 /**
  * Tab enters a radio group only once. The other choices are reached with the arrow
- * keys, which also select as they move. So at each group we walk every choice.
+ * keys, which also select as they move. So we first read what a group contains, and
+ * walk it only if it can hold the choice, leaving other groups as they were.
  */
 export async function chooseRadio(keyboard: Keyboard, name: string) {
   const target = { role: 'radio', name };
   const found = await tabUntil(keyboard, target, async (entry, seen) => {
     if (entry.role !== 'radio') return null;
+    const choices = await keyboard.radioGroup();
+    if (choices && !choices.some((choice) => matches(choice, target))) {
+      for (const choice of choices) seen.add(choice.id);
+      return null;
+    }
     const group = new Set([entry.id]);
     for (;;) {
       const next = await keyboard.press('ArrowDown');

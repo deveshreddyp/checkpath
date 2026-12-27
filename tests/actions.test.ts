@@ -5,7 +5,7 @@ import type { Focused, Keyboard } from '../src/journey/types.ts';
 const control = (id: number, role: string, name: string): Focused => ({ id, role, name });
 
 /** A pretend page: Tab moves between stops, and ArrowDown moves inside a radio group. */
-function fakePage(stops: Focused[][]) {
+function fakePage(stops: Focused[][], readable = true) {
   const keys: string[] = [];
   let stop = -1;
   let choice = 0;
@@ -21,6 +21,9 @@ function fakePage(stops: Focused[][]) {
     },
     async type() {
       return null;
+    },
+    async radioGroup() {
+      return readable ? stops[stop]! : null;
     },
   };
   return { keyboard, keys };
@@ -50,6 +53,7 @@ describe('activate', () => {
     const endless: Keyboard = {
       press: async () => control(id++, 'link', 'More'),
       type: async () => null,
+      radioGroup: async () => null,
     };
     const error = await activate(endless, 'button', 'Checkout').catch((e: unknown) => e);
     expect(error).not.toBeInstanceOf(Blocked);
@@ -72,9 +76,16 @@ describe('chooseRadio', () => {
     expect(page.keys).toEqual(['Tab']);
   });
 
-  it('leaves a wrong group and searches the next one', async () => {
+  it('passes a wrong group without pressing an arrow in it', async () => {
     const gift = [control(3, 'radio', 'Wrapped'), control(4, 'radio', 'Plain')];
     const page = fakePage([gift, delivery]);
+    await chooseRadio(page.keyboard, 'Standard');
+    expect(page.keys).toEqual(['Tab', 'Tab', 'ArrowDown', 'Space']);
+  });
+
+  it('walks a group whose choices it cannot read', async () => {
+    const gift = [control(3, 'radio', 'Wrapped'), control(4, 'radio', 'Plain')];
+    const page = fakePage([gift, delivery], false);
     await chooseRadio(page.keyboard, 'Standard');
     expect(page.keys).toEqual(['Tab', 'ArrowDown', 'ArrowDown', 'Tab', 'ArrowDown', 'Space']);
   });

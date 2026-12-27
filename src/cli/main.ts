@@ -3,18 +3,23 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { runJourney } from '../journey/run.ts';
 
-const USAGE = 'Usage: checkpath run <url> [--goal "Buy one cup"] [--out <folder>]';
+const USAGE = 'Usage: checkpath run <url> [--goal "Buy one cup"] [--out <folder>] [--i-have-permission]';
 const EXIT = { passed: 0, blocked: 1, error: 2 } as const;
 
 function readArguments() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { goal: { type: 'string' }, out: { type: 'string' } },
+    options: {
+      goal: { type: 'string' },
+      out: { type: 'string' },
+      'i-have-permission': { type: 'boolean' },
+    },
   });
   const [command, url] = positionals;
   if (command !== 'run' || !url) throw new Error('A command and a URL are needed.');
   return {
     url,
+    allowRemote: values['i-have-permission'] ?? false,
     goal: values.goal ?? 'Buy one cup',
     outputDir: values.out ?? join('output', new Date().toISOString().replaceAll(':', '-')),
   };

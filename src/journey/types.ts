@@ -12,6 +12,8 @@ export interface Keyboard {
   /** Returns the focused control after the key press, or null if nothing has focus. */
   press(key: string): Promise<Focused | null>;
   type(text: string): Promise<Focused | null>;
+  /** Reads, without pressing anything, the choices in the focused radio's group. */
+  radioGroup(): Promise<Focused[] | null>;
 }
 
 /** One key press. Role, name and state describe what has focus after the press. */
