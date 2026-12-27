@@ -28,6 +28,7 @@ export type Result = {
   goal: string;
   status: 'passed' | 'blocked' | 'error';
   steps: Step[];
-  blockedAt?: { task: string; reason: string };
+  /** `selector` and `html` are present only when the guilty element was identified. */
+  blockedAt?: { task: string; reason: string; selector?: string; html?: string };
   error?: string;
 };

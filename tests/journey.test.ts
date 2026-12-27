@@ -55,7 +55,13 @@ describe('the keyboard journey', () => {
     const result = await run(`${shopUrl}?fault=delivery`, 'faulty');
 
     expect(result.status).toBe('blocked');
-    expect(result.blockedAt?.task).toBe('Delivery method');
+    expect(result.blockedAt).toEqual({
+      task: 'Delivery method',
+      selector: 'fieldset > div:nth-of-type(2)',
+      html: '<div class="option">○ Standard delivery</div>',
+      reason: 'A mouse can click it, but the keyboard cannot reach it.',
+    });
+    expect(result.error).toBeUndefined();
   });
 
   // Proves the planted fault is realistic: only keyboard users are affected.

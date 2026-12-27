@@ -39,6 +39,12 @@ describe('activate', () => {
     expect(page.keys).toEqual(['Tab', 'Tab', 'Tab']);
   });
 
+  it('says what it was looking for and what it reached', async () => {
+    const page = fakePage([[control(1, 'link', 'Home')], [control(2, 'link', 'Help')]]);
+    const error = await activate(page.keyboard, 'button', 'Checkout').catch((e: unknown) => e);
+    expect((error as Blocked).missed).toEqual({ name: 'Checkout', visited: new Set([1, 2]) });
+  });
+
   it('reports a tool error, not a blocked shop, when it hits its own limit', async () => {
     let id = 0;
     const endless: Keyboard = {

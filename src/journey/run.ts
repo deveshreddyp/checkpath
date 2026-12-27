@@ -1,7 +1,8 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { chromium, errors, type Page } from 'playwright';
+import { chromium, errors, type CDPSession, type Page } from 'playwright';
 import { readFocused } from '../browser/accessibility.ts';
+import { findCause } from '../detect/findCause.ts';
 import { Blocked } from './actions.ts';
 import { finalPage, tasks } from './buyOneCup.ts';
 import type { Focused, Keyboard, Result } from './types.ts';
@@ -25,14 +26,16 @@ export async function runJourney({ url, goal, outputDir }: Options): Promise<Res
   await mkdir(join(outputDir, 'screenshots'), { recursive: true });
   let browser;
   let task = '';
+  let cdp: CDPSession | undefined;
 
   try {
     browser = await chromium.launch();
     const page = await browser.newPage();
-    const cdp = await page.context().newCDPSession(page);
+    const session = await page.context().newCDPSession(page);
+    cdp = session;
 
     const record = async (key: string): Promise<Focused | null> => {
-      const focused = await readFocused(cdp);
+      const focused = await readFocused(session);
       const number = String(result.steps.length + 1).padStart(3, '0');
       const screenshot = join('screenshots', `${number}.png`);
       await page.screenshot({ path: join(outputDir, screenshot) });
@@ -79,6 +82,18 @@ export async function runJourney({ url, goal, outputDir }: Options): Promise<Res
     if (error instanceof Blocked) {
       result.status = 'blocked';
       result.blockedAt = { task, reason: error.message };
+      if (error.missed && cdp) {
+        try {
+          const cause = await findCause(cdp, error.missed.name, error.missed.visited);
+          if (cause) {
+            const reason = 'A mouse can click it, but the keyboard cannot reach it.';
+            result.blockedAt = { task, reason, ...cause };
+          }
+        } catch (failure) {
+          // The verdict stands. Only the search for the cause failed.
+          result.error = `Could not search for the cause: ${(failure as Error).message}`;
+        }
+      }
     } else {
       result.error = error instanceof Error ? error.message : String(error);
     }

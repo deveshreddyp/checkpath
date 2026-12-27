@@ -1,7 +1,17 @@
 import type { Focused, Keyboard } from './types.ts';
 
+/** The control a search could not reach, and everything it did reach instead. */
+export type Missed = { name: string; visited: Set<number> };
+
 /** The shop stopped the customer. */
-export class Blocked extends Error {}
+export class Blocked extends Error {
+  readonly missed: Missed | undefined;
+
+  constructor(message: string, missed?: Missed) {
+    super(message);
+    this.missed = missed;
+  }
+}
 
 /** A safety limit, so a page that creates new controls forever cannot loop the tool. */
 export const MAX_TABS = 100;
@@ -28,7 +38,10 @@ async function tabUntil(
     if (!focused) continue;
     if (matches(focused, target)) return focused;
     if (seen.has(focused.id)) {
-      throw new Blocked(`Tab never reached a ${target.role} named "${target.name}".`);
+      throw new Blocked(`Tab never reached a ${target.role} named "${target.name}".`, {
+        name: target.name,
+        visited: seen,
+      });
     }
     seen.add(focused.id);
     const found = await visit?.(focused, seen);

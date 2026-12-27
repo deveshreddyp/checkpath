@@ -30,7 +30,13 @@ try {
 
 const result = await runJourney(options);
 console.log(`Result: ${result.status}`);
-if (result.blockedAt) console.log(`Blocked at: ${result.blockedAt.task}. ${result.blockedAt.reason}`);
+if (result.blockedAt) {
+  const { task, reason, selector, html } = result.blockedAt;
+  console.log(`Blocked at: ${task}`);
+  console.log(`Element:    ${selector ?? 'cause not found'}`);
+  if (html) console.log(`HTML:       ${html}`);
+  console.log(`Reason:     ${reason}`);
+}
 if (result.error) console.log(`The tool failed: ${result.error}`);
 console.log(`Key presses: ${result.steps.length}. Details: ${join(options.outputDir, 'result.json')}`);
 process.exitCode = EXIT[result.status];
