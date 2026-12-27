@@ -1,0 +1,36 @@
+#!/usr/bin/env node
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { runJourney } from '../journey/run.ts';
+
+const USAGE = 'Usage: checkpath run <url> [--goal "Buy one cup"] [--out <folder>]';
+const EXIT = { passed: 0, blocked: 1, error: 2 } as const;
+
+function readArguments() {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: { goal: { type: 'string' }, out: { type: 'string' } },
+  });
+  const [command, url] = positionals;
+  if (command !== 'run' || !url) throw new Error('A command and a URL are needed.');
+  return {
+    url,
+    goal: values.goal ?? 'Buy one cup',
+    outputDir: values.out ?? join('output', new Date().toISOString().replaceAll(':', '-')),
+  };
+}
+
+let options;
+try {
+  options = readArguments();
+} catch (error) {
+  console.error(`${(error as Error).message}\n${USAGE}`);
+  process.exit(EXIT.error);
+}
+
+const result = await runJourney(options);
+console.log(`Result: ${result.status}`);
+if (result.blockedAt) console.log(`Blocked at: ${result.blockedAt.task}. ${result.blockedAt.reason}`);
+if (result.error) console.log(`The tool failed: ${result.error}`);
+console.log(`Key presses: ${result.steps.length}. Details: ${join(options.outputDir, 'result.json')}`);
+process.exitCode = EXIT[result.status];

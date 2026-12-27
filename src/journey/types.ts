@@ -1,0 +1,33 @@
+/** What the browser says about the control that has keyboard focus. */
+export type Focused = {
+  /** Identifies the element, so the search can tell when it has come round again. */
+  id: number;
+  role: string;
+  name: string;
+  state?: string;
+};
+
+/** The only things a journey can do to a page. There is deliberately no mouse here. */
+export interface Keyboard {
+  /** Returns the focused control after the key press, or null if nothing has focus. */
+  press(key: string): Promise<Focused | null>;
+  type(text: string): Promise<Focused | null>;
+}
+
+/** One key press. Role, name and state describe what has focus after the press. */
+export type Step = {
+  task: string;
+  key: string;
+  role: string;
+  name: string;
+  state?: string;
+  screenshot: string;
+};
+
+export type Result = {
+  goal: string;
+  status: 'passed' | 'blocked' | 'error';
+  steps: Step[];
+  blockedAt?: { task: string; reason: string };
+  error?: string;
+};

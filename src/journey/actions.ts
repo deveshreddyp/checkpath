@@ -1,0 +1,70 @@
+import type { Focused, Keyboard } from './types.ts';
+
+/** The shop stopped the customer. */
+export class Blocked extends Error {}
+
+/** A safety limit, so a page that creates new controls forever cannot loop the tool. */
+export const MAX_TABS = 100;
+
+type Target = { role: string; name: string };
+
+function matches(focused: Focused, target: Target): boolean {
+  return focused.role === target.role && focused.name === target.name;
+}
+
+/**
+ * Presses Tab until the target has focus. Gives up as blocked when Tab returns to a
+ * control it has already visited, because the whole page has then been searched.
+ * `visit` may search further from a control, and returns true if it found the target.
+ */
+async function tabUntil(
+  keyboard: Keyboard,
+  target: Target,
+  visit?: (focused: Focused, seen: Set<number>) => Promise<Focused | null>,
+): Promise<Focused> {
+  const seen = new Set<number>();
+  for (let tabs = 0; tabs < MAX_TABS; tabs++) {
+    const focused = await keyboard.press('Tab');
+    if (!focused) continue;
+    if (matches(focused, target)) return focused;
+    if (seen.has(focused.id)) {
+      throw new Blocked(`Tab never reached a ${target.role} named "${target.name}".`);
+    }
+    seen.add(focused.id);
+    const found = await visit?.(focused, seen);
+    if (found) return found;
+  }
+  // Not a verdict about the shop: the tool stopped before it had searched everything.
+  throw new Error(`Gave up after ${MAX_TABS} Tab presses looking for "${target.name}".`);
+}
+
+export async function activate(keyboard: Keyboard, role: 'button' | 'link', name: string) {
+  await tabUntil(keyboard, { role, name });
+  await keyboard.press('Enter');
+}
+
+export async function fillIn(keyboard: Keyboard, name: string, text: string) {
+  await tabUntil(keyboard, { role: 'textbox', name });
+  await keyboard.type(text);
+}
+
+/**
+ * Tab enters a radio group only once. The other choices are reached with the arrow
+ * keys, which also select as they move. So at each group we walk every choice.
+ */
+export async function chooseRadio(keyboard: Keyboard, name: string) {
+  const target = { role: 'radio', name };
+  const found = await tabUntil(keyboard, target, async (entry, seen) => {
+    if (entry.role !== 'radio') return null;
+    const group = new Set([entry.id]);
+    for (;;) {
+      const next = await keyboard.press('ArrowDown');
+      if (next && matches(next, target)) return next;
+      // Stop when the choices come round again, or if the arrow left the radios.
+      if (next?.role !== 'radio' || group.has(next.id)) return null;
+      group.add(next.id);
+      seen.add(next.id);
+    }
+  });
+  if (!found.state?.split(', ').includes('checked')) await keyboard.press('Space');
+}
