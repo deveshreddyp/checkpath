@@ -12,11 +12,14 @@ mouse for other reasons, such as a motor disability.
 
 [![CI](https://github.com/muddasir03/checkpath/actions/workflows/ci.yml/badge.svg)](https://github.com/muddasir03/checkpath/actions/workflows/ci.yml)
 
-![A checkout page with two delivery options and a Continue to payment button. Nothing looks wrong, but the delivery options cannot be reached with the keyboard.](docs/faulty-checkout.png)
+![Two views of the same checkout. With a mouse, the customer clicks Standard delivery and reaches payment. A blind customer using the keyboard can Tab to Email and then to Continue to payment, but Tab skips both delivery options, so they cannot pay. Below, Checkpath reports the block and names the element responsible.](docs/overview.png)
 
-This checkout looks fine, and it works with a mouse. A blind customer using the keyboard
-cannot get past it: the delivery options are clickable `div`s that the Tab key never
-reaches, and nothing announces them as choices.
+*An illustration of the included demo shop. The delivery options are clickable `div`s:
+they look like choices, but the Tab key never reaches them and nothing announces them as
+choices.*
+
+<details>
+<summary>The report as text</summary>
 
 ```text
 Result: blocked
@@ -25,6 +28,8 @@ Element:    fieldset > div:nth-of-type(2)
 HTML:       <div class="option">○ Standard delivery</div>
 Reason:     A mouse can click it, but the keyboard cannot reach it.
 ```
+
+</details>
 
 ## Why
 

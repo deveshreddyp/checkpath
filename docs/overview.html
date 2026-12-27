@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8" />
+<title>Checkpath overview graphic</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1200px; padding: 40px; background: #f5f6f8; color: #14171f;
+         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif; }
+  .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .panel { background: #fff; border: 1px solid #dde1e8; border-radius: 16px; padding: 28px; }
+  .who { font-size: 24px; font-weight: 700; }
+  .how { font-size: 17px; color: #4a5263; margin: 4px 0 22px; }
+  .form { border: 1px solid #dde1e8; border-radius: 12px; padding: 20px; }
+  .label { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+  .input, .option, .button { position: relative; border-radius: 8px; font-size: 17px; }
+  .input { border: 1px solid #aab1bf; padding: 11px 14px; margin-bottom: 18px; }
+  .option { border: 1px solid #c9ced8; padding: 12px 14px; margin-bottom: 10px; display: flex; gap: 12px; align-items: center; }
+  .dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #6b7385; }
+  .chosen { border-color: #1558d6; background: #eef4ff; }
+  .chosen .dot { border: 6px solid #1558d6; }
+  .skipped { border: 2px dashed #b3261e; background: #fff6f5; }
+  .button { margin-top: 18px; background: #14171f; color: #fff; text-align: center; padding: 13px; font-weight: 600; }
+  .stop { position: absolute; right: -13px; top: -13px; width: 30px; height: 30px; border-radius: 50%;
+          background: #1558d6; color: #fff; font-size: 15px; font-weight: 700; display: grid; place-items: center; }
+  .focus { outline: 3px solid #1558d6; outline-offset: 2px; }
+  .tag { margin-left: auto; color: #b3261e; font-size: 14px; font-weight: 700; }
+  .verdict { margin-top: 20px; border-radius: 10px; padding: 14px 16px; font-size: 17px; font-weight: 600; }
+  .good { background: #e8f5ec; color: #14612e; }
+  .bad { background: #fdecea; color: #8c1d18; }
+  .terminal { margin-top: 28px; background: #11141b; color: #e6e9f0; border-radius: 16px; padding: 26px 30px;
+              font: 17px/1.75 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; }
+  .title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif;
+           font-size: 21px; font-weight: 700; margin-bottom: 12px; white-space: normal; }
+  .dim { color: #9aa3b5; }
+  .red { color: #ff8a80; font-weight: 700; }
+  .yellow { color: #ffd479; }
+</style>
+<body>
+  <div class="panels">
+    <section class="panel">
+      <div class="who">With a mouse</div>
+      <div class="how">The customer sees the options and clicks one.</div>
+      <div class="form">
+        <div class="label">Email</div>
+        <div class="input">test@example.com</div>
+        <div class="label">Delivery method</div>
+        <div class="option"><span class="dot"></span>Express delivery</div>
+        <div class="option chosen"><span class="dot"></span>Standard delivery
+          <svg style="position:absolute;left:230px;top:24px" width="26" height="34" viewBox="0 0 26 34" aria-hidden="true">
+            <path d="M2 2v25l7-6 4 11 6-2-4-11h9z" fill="#14171f" stroke="#fff" stroke-width="2" />
+          </svg>
+        </div>
+        <div class="button">Continue to payment</div>
+      </div>
+      <div class="verdict good">✓ Reaches payment</div>
+    </section>
+    <section class="panel">
+      <div class="who">Blind, with a keyboard</div>
+      <div class="how">The customer presses Tab and listens to each control.</div>
+      <div class="form">
+        <div class="label">Email</div>
+        <div class="input focus">test@example.com<span class="stop">1</span></div>
+        <div class="label">Delivery method</div>
+        <div class="option skipped"><span class="dot"></span>Express delivery<span class="tag">Tab skips this</span></div>
+        <div class="option skipped"><span class="dot"></span>Standard delivery<span class="tag">Tab skips this</span></div>
+        <div class="button focus">Continue to payment<span class="stop">2</span></div>
+      </div>
+      <div class="verdict bad">✕ Cannot choose delivery, so cannot pay</div>
+    </section>
+  </div>
+  <div class="terminal"><div class="title">What Checkpath reports</div><span class="dim">$</span> npm run checkpath -- run "http://localhost:5173/?fault=delivery"
+
+Result: <span class="red">blocked</span>
+Blocked at: Delivery method
+Element:    <span class="yellow">fieldset > div:nth-of-type(2)</span>
+HTML:       <span class="yellow">&lt;div class="option">○ Standard delivery&lt;/div></span>
+Reason:     A mouse can click it, but the keyboard cannot reach it.</div>
+</body>
+</html>
