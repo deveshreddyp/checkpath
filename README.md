@@ -1,0 +1,117 @@
+# Checkpath
+
+**Can your customer finish the purchase without a mouse?**
+
+Checkpath tries to buy something in an online shop using only the keyboard, and reports
+where it gets stuck.
+
+[![CI](https://github.com/muddasir03/checkpath/actions/workflows/ci.yml/badge.svg)](https://github.com/muddasir03/checkpath/actions/workflows/ci.yml)
+
+![A checkout page with two delivery options and a Continue to payment button. Nothing looks wrong, but the delivery options cannot be reached with the keyboard.](docs/faulty-checkout.png)
+
+This checkout looks fine, and it works with a mouse. A keyboard user cannot get past it:
+the delivery options are clickable `div`s that the Tab key never reaches.
+
+```text
+Result: blocked
+Blocked at: Delivery method. Tab never reached a radio named "Standard delivery".
+```
+
+## Why
+
+Accessibility scanners check a page against rules. Checkpath asks a different question:
+can the task actually be completed? It uses a real Chromium browser, presses real keys
+and reads each focused control from the accessibility tree, the description of the page
+that assistive technology depends on.
+
+## Status
+
+Early development. Part 1 of 6 is complete.
+
+| Part | Work | Status |
+|---|---|---|
+| 1 | Demo shop and keyboard journey | Done |
+| 2 | Name the element that causes the block | Planned |
+| 3 | AI agent for shops without a written script | Planned |
+| 4 | Suggest a fix, repeat the test, replay | Planned |
+| 5 | Test on an open-source shop | Planned |
+| 6 | Video, live page and case study | Planned |
+
+Today it runs a hand-written journey through the included demo shop. It does not yet
+work on other shops.
+
+## Try it
+
+Needs Node 24 or newer.
+
+```bash
+git clone https://github.com/muddasir03/checkpath.git
+cd checkpath
+npm ci
+npx --no playwright install chromium
+npm run shop                                   # leave running
+```
+
+In a second terminal:
+
+```bash
+npm run checkpath -- run "http://localhost:5173/"                  # passed
+npm run checkpath -- run "http://localhost:5173/?fault=delivery"   # blocked
+```
+
+Each run writes `result.json` and one screenshot per key press to `output/`.
+
+| Result | Meaning | Exit code |
+|---|---|---|
+| `passed` | The journey reached the payment page | 0 |
+| `blocked` | The shop stopped the customer | 1 |
+| `error` | The tool failed. This says nothing about the shop | 2 |
+
+The journey stops on the payment page. It never places an order.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Press a key] --> B[Read the focused control<br>from the accessibility tree]
+    B --> C[Record it with a screenshot]
+    C --> D{Found the control<br>for this step?}
+    D -- Yes --> E[Use it and start<br>the next step]
+    D -- No --> F{Has Tab come<br>full circle?}
+    F -- No --> A
+    F -- Yes --> G[Blocked]
+    E --> A
+```
+
+- Controls are found by **role and name**, never by CSS selector, so the journey cannot
+  reach something a keyboard user could not.
+- A radio group is a single Tab stop. The search moves inside it with the arrow keys.
+- A safety limit on Tab presses produces `error`, never `blocked`.
+
+| Folder | Job |
+|---|---|
+| [`src/browser`](src/browser) | Reads the focused control from Chromium |
+| [`src/journey`](src/journey) | Keyboard actions, the journey and the runner |
+| [`src/cli`](src/cli) | The command line |
+| [`demo-shop`](demo-shop) | A React shop with a fault that can be switched on |
+| [`tests`](tests) | Unit tests and full browser journeys |
+
+Built with TypeScript, Playwright, React, Vite and Vitest.
+
+## Development
+
+```bash
+npm run typecheck
+npm test
+```
+
+## Limits
+
+- It tests keyboard access and the accessibility tree. It does not use a real screen
+  reader and cannot replace testing with disabled people.
+- A pass means only that this journey could be completed. It does not mean a page is
+  accessible or legally compliant.
+- Searching a radio group selects choices as it goes, which could change an earlier
+  choice on a page with several groups.
+- Run it only on the demo shop, software installed locally, or a website whose owner
+  has agreed in writing. The tool does not yet enforce this.
