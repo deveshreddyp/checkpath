@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Checkpath case study</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><nav aria-label="Site"><a href="./">Checkpath home</a> ·
+  <a href="https://github.com/muddasir03/checkpath">Code on GitHub</a></nav></header>
+<main id="main">
+  <h1>Case study: testing a checkout the way a blind customer uses it</h1>
+
+  <h2>The problem</h2>
+  <p>A checkout can look perfect and still be impossible to finish. A delivery option drawn as a
+  plain box works with a mouse, but the <kbd>Tab</kbd> key never reaches it and a screen reader
+  never calls it a choice. Scanners check a page against rules. The question here is different:
+  can the purchase be completed?</p>
+
+  <h2>How it works</h2>
+  <ol>
+    <li>It presses real keys in a real Chromium browser.</li>
+    <li>After each key it reads the focused control from the accessibility tree, the description
+      of the page that screen readers depend on.</li>
+    <li>A written journey or an AI model chooses where to go. Plain code fills the form fields.</li>
+    <li>Code, never the model, decides the result.</li>
+    <li>When it can name the cause, it applies a fix in the browser and runs the journey again.</li>
+  </ol>
+
+  <h2>Decisions that mattered</h2>
+  <ul>
+    <li><strong>Three results, not two.</strong> <em>Passed</em>, <em>blocked</em> and
+      <em>error</em>. Accusing a shop wrongly is worse than admitting the tool got lost, so
+      <em>blocked</em> needs proof.</li>
+    <li><strong>No mouse, and no CSS selectors.</strong> Controls are found by role and name, so
+      the tool cannot reach something a keyboard user could not.</li>
+    <li><strong>It cannot order.</strong> Order and pay buttons are refused, the details typed are
+      made up, and the run stops before payment.</li>
+    <li><strong>Page text is data.</strong> Text on a shop's page is never treated as an
+      instruction to the model, and the model can only choose from a fixed set of actions.</li>
+  </ul>
+
+  <h2>What went wrong on a real shop</h2>
+  <p>The practice shop was built alongside the tool, so it proved little. Spree, an open-source
+  shop, was installed on the same computer.</p>
+  <div class="table" tabindex="0"><table>
+    <thead><tr><th scope="col">What happened</th><th scope="col">What it showed</th></tr></thead>
+    <tbody>
+      <tr><td>The first run said <em>blocked</em>. It was a false alarm.</td>
+        <td>The page had changed while the model was thinking. The tool now waits for the page to
+        settle and never judges from an old reading.</td></tr>
+      <tr><td>The model put a street address in the first name box.</td>
+        <td>The tool was sending the page in the wrong order. It now sends it in reading order.</td></tr>
+      <tr><td>The model kept missing the email field.</td>
+        <td>A small model is poor at long forms. Plain code now fills the fields it recognises.</td></tr>
+      <tr><td>With the form filled, there was still no way to order.</td>
+        <td>The test shop itself was set up wrongly: no delivery or visible payment method for the
+        country used. Nobody could have ordered.</td></tr>
+    </tbody>
+  </table></div>
+  <p>After those changes the run passed: it reached the order button by keyboard, without pressing
+  it, using five model calls on a free local model.</p>
+
+  <h2>Results on the practice shop</h2>
+  <div class="table" tabindex="0"><table>
+    <thead><tr><th scope="col">Measure</th><th scope="col">Goal</th>
+      <th scope="col">Written journey</th><th scope="col">Local model</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Planted faults reported</th><td>at least 8 of 10</td><td>10 of 10</td><td>8 of 10</td></tr>
+      <tr><th scope="row">False alarms</th><td>at most 1</td><td>0</td><td>0</td></tr>
+      <tr><th scope="row">Correct shop passed</th><td>at least 9 of 10</td><td>10 of 10</td><td>10 of 10</td></tr>
+      <tr><th scope="row">Guilty element named</th><td>none set</td><td>4 of 10</td><td>5 of 10</td></tr>
+    </tbody>
+  </table></div>
+  <p>The faults were listed before the first measurement. The written journey then found only 7.
+  Two bugs caused it: a page with nothing to <kbd>Tab</kbd> to was reported as a tool error, and a
+  button hidden from screen readers passed as normal. Both were fixed.</p>
+
+  <h2>Limits</h2>
+  <ul>
+    <li>With the model, both fields that have no name are missed. The run ends in <em>error</em>.</li>
+    <li>The element responsible is named for only about half of the planted faults.</li>
+    <li>The practice shop is small and our own. Only one outside shop has been tried, on one path.</li>
+    <li>The model gives its most predictable answer, so repeated runs are nearly identical.</li>
+    <li>The paid model option, Claude Haiku 5.5, has not been measured.</li>
+    <li>No blind person has tested the tool or its report yet.</li>
+    <li>A pass does not mean a site is accessible or meets any law.</li>
+  </ul>
+
+  <h2>What would come next</h2>
+  <p>Test with blind shoppers, try more shops with their owners' written permission, and report
+  unnamed form fields as barriers.</p>
+</main>
+<footer><p>Built by Muddasar Hussain.</p></footer>
+</body>
+</html>

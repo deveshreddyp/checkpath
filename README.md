@@ -43,7 +43,11 @@ that screen readers depend on.
 
 ## Status
 
-Early development. Parts 1 to 5 of 6 are done.
+**[Live page](https://muddasir03.github.io/checkpath/)** with a short video, a practice shop to try
+with your own keyboard and a sample report ·
+**[Case study](https://muddasir03.github.io/checkpath/case-study.html)**
+
+All 6 planned parts are done.
 
 It has completed the checkout on the included demo shop and on one open-source shop,
 [Spree](#test-on-a-real-shop-spree), run locally. It has not been tried on other shops.
@@ -55,7 +59,7 @@ It has completed the checkout on the included demo shop and on one open-source s
 | 3 | AI agent for shops without a written script | Done |
 | 4 | Suggest a fix, repeat the test, replay | Done |
 | 5 | Test on an open-source shop | Done |
-| 6 | Video, live page and case study | Planned |
+| 6 | Video, live page and case study | Done |
 
 ## Try it
 
@@ -259,6 +263,7 @@ page, not to the line in your source code.
 | [`src/fix`](src/fix) | Writes a fix and applies it for the retest |
 | [`src/report`](src/report) | The HTML report |
 | [`src/cli`](src/cli) | The command line |
+| [`site`](site) | The live page, the case study and the video. `npm run site` builds it, `npm run video` records it again |
 | [`demo-shop`](demo-shop) | A React shop with a fault that can be switched on |
 | [`tests`](tests) | Unit tests and full browser journeys |
 

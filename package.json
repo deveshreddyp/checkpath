@@ -14,6 +14,8 @@
     "shop": "vite --config demo-shop/vite.config.ts",
     "checkpath": "node src/cli/main.ts",
     "measure": "node scripts/measure.ts",
+    "site": "node site/build.ts",
+    "video": "node site/record.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
