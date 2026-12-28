@@ -4,7 +4,7 @@ import type { Decision } from '../src/agent/decision.ts';
 import { runAgent } from '../src/agent/runAgent.ts';
 import { createKeyboard } from '../src/browser/keyboard.ts';
 import { readPage } from '../src/browser/snapshot.ts';
-import { Blocked, selectOption } from '../src/journey/actions.ts';
+import { Blocked, reach, selectOption } from '../src/journey/actions.ts';
 import { reachedPayment } from '../src/journey/payment.ts';
 
 /** Behaviour that the demo shop is too simple to show, and a real shop revealed. */
@@ -176,5 +176,16 @@ describe('a one-page checkout', () => {
   it('is blocked when Tab cannot get to the order button', async () => {
     const order = '<div role="button" onclick="window.ordered = true">Place Order</div>';
     await expect(reached(checkout({ order }))).rejects.toThrow(Blocked);
+  });
+});
+
+describe('a page where the control cannot be had at all', () => {
+  it.each([
+    ['nothing can take focus', '<main><div>Add to cart</div></main>'],
+    ['the button is hidden from screen readers', '<main><button aria-hidden="true">Add to cart</button></main>'],
+  ])('is blocked when %s', async (_, html) => {
+    const { keyboard } = await open(html);
+
+    await expect(reach(keyboard, 'button', 'Add to cart')).rejects.toBeInstanceOf(Blocked);
   });
 });

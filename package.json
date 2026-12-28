@@ -13,6 +13,7 @@
   "scripts": {
     "shop": "vite --config demo-shop/vite.config.ts",
     "checkpath": "node src/cli/main.ts",
+    "measure": "node scripts/measure.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

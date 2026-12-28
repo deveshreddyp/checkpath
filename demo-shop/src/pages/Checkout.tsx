@@ -1,20 +1,29 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import type { Page } from '../App.tsx';
-import { hasClickableCard, type Fault } from '../faults.ts';
+import type { Fault, Harmless } from '../faults.ts';
 import { Heading } from './Heading.tsx';
 
 // "Standard" is deliberately second, so the keyboard journey has to use the arrow keys.
 const OPTIONS = ['Express delivery', 'Standard delivery'];
 
-type Props = { goTo: (page: Page) => void; fault: Fault | null };
+type Props = { goTo: (page: Page) => void; fault: Fault | null; harmless: Harmless | null };
 
-export function Checkout({ goTo, fault }: Props) {
+type FieldProps = { labelled: boolean; className?: string; children: ReactNode };
+
+function Field({ labelled, className, children }: FieldProps) {
+  const Tag = labelled ? 'label' : 'div';
+  return <Tag className={className}>{children}</Tag>;
+}
+
+export function Checkout({ goTo, fault, harmless }: Props) {
+  const [agreed, setAgreed] = useState(false);
   const [delivery, setDelivery] = useState('');
   const [error, setError] = useState('');
 
   function submit(event: FormEvent) {
     event.preventDefault();
     if (delivery === '') setError('Choose a delivery method.');
+    else if (fault === 'terms-div' && !agreed) setError('Agree to the terms.');
     else goTo('payment');
   }
 
@@ -22,7 +31,8 @@ export function Checkout({ goTo, fault }: Props) {
     <>
       <Heading>Checkout</Heading>
       <form onSubmit={submit}>
-        <label>
+        {/* Planted fault: the word "Email" is only next to the field, so it has no name. */}
+        <Field labelled={fault !== 'unlabelled-email'}>
           Email{' '}
           <input
             type="email"
@@ -33,7 +43,7 @@ export function Checkout({ goTo, fault }: Props) {
               if (fault === 'keyboard-trap' && event.key === 'Tab') event.preventDefault();
             }}
           />
-        </label>
+        </Field>
         <fieldset>
           <legend>Delivery method</legend>
           {OPTIONS.map((option) => {
@@ -46,7 +56,8 @@ export function Checkout({ goTo, fault }: Props) {
               );
             }
             const radio = (
-              <label key={option} className="option">
+              // Planted fault (unlabelled-radios): the text is not tied to its button.
+              <Field key={option} className="option" labelled={fault !== 'unlabelled-radios'}>
                 <input
                   type="radio"
                   name="delivery"
@@ -55,10 +66,10 @@ export function Checkout({ goTo, fault }: Props) {
                   onChange={() => setDelivery(option)}
                 />{' '}
                 {option}
-              </label>
+              </Field>
             );
             // Harmless: the whole card is clickable, but the real radio is still there.
-            return hasClickableCard(window.location.search) ? (
+            return harmless === 'clickable-card' ? (
               <div key={option} onClick={() => setDelivery(option)}>
                 {radio}
               </div>
@@ -67,8 +78,26 @@ export function Checkout({ goTo, fault }: Props) {
             );
           })}
         </fieldset>
+        {fault === 'terms-div' && (
+          // Planted fault: a required agreement that only a mouse can tick.
+          <div className="option" onClick={() => setAgreed(!agreed)}>
+            {agreed ? '☑' : '☐'} I agree to the terms
+          </div>
+        )}
+        {harmless === 'optional-box' && (
+          <label className="option">
+            <input type="checkbox" /> Send me offers
+          </label>
+        )}
         <p role="alert">{error}</p>
-        <button type="submit">Continue to payment</button>
+        <button
+          type="submit"
+          // Planted faults: one is skipped by Tab, the other is silent to a screen reader.
+          tabIndex={fault === 'continue-unfocusable' ? -1 : undefined}
+          aria-hidden={fault === 'hidden-button' || undefined}
+        >
+          Continue to payment
+        </button>
       </form>
     </>
   );

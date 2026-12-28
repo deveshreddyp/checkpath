@@ -10,7 +10,13 @@ async function readElement(cdp: CDPSession, objectId: string): Promise<Focused> 
     fetchRelatives: false,
   });
 
-  const entry = nodes[0];
+  // Chromium still names a hidden element once it has focus. A screen reader may not.
+  const hidden = await cdp.send('Runtime.callFunctionOn', {
+    objectId,
+    functionDeclaration: `function () { return !!this.closest('[aria-hidden="true"]'); }`,
+    returnByValue: true,
+  });
+  const entry = hidden.result.value ? undefined : nodes[0];
   const state = (entry?.properties ?? [])
     .filter((p) => STATES.includes(p.name) && String(p.value.value) !== 'false')
     .map((p) => (String(p.value.value) === 'true' ? p.name : `${p.name}: ${p.value.value}`))

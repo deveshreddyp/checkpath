@@ -129,15 +129,6 @@ cp .env.example .env      # then add your key
 npm run checkpath -- run "http://localhost:5173/" --ai claude
 ```
 
-| Model | Correct demo shop | Delivery fault | Time per run |
-|---|---|---|---|
-| `qwen3:14b` on an Apple M5, 16 GB | 1 of 1 passed | 1 of 1 blocked | About 25 s passed, 60 s blocked |
-| Claude Haiku 5.5 | Not yet measured | Not yet measured | Not yet measured |
-
-These runs use the demo shop only, with the model set to give its most predictable
-answer, so repeated runs are nearly identical. They do not show how a model copes with a
-shop it has not been tried on.
-
 - **Code fills the forms.** Fields it recognises on a checkout, and the box agreeing to
   terms, are filled by the tool itself, by keyboard. The model chooses everything else.
 - **No guessing at nameless buttons.** A button without a name is not pressed.
@@ -151,14 +142,46 @@ shop it has not been tried on.
 - **Privacy.** A local model keeps page text on your computer. With Claude, the text of
   each page is sent to Anthropic. Screenshots are never sent.
 
-### Cases in the demo shop
+### Measured on the demo shop
 
-| Add to the address | What is wrong | Result |
-|---|---|---|
-| `?fault=delivery` | Delivery options are clickable `div`s | `blocked`, element named |
-| `?fault=unnamed-button` | The checkout button is only an icon, with no name | `blocked`, element named |
-| `?fault=keyboard-trap` | Tab cannot leave the email field | `blocked`, cause not found |
-| `?harmless=clickable-card` | Nothing: a clickable card around a real radio button | `passed` |
+| Target | Goal | Written journey | Local model (`qwen3:14b`) |
+|---|---|---|---|
+| Planted faults reported as `blocked` | at least 8 of 10 | 10 of 10 | 8 of 10 |
+| False alarms in 4 harmless cases and 10 correct runs | at most 1 | 0 | 0 |
+| Correct shop passed | at least 9 of 10 | 10 of 10 | 10 of 10 |
+| Guilty element named | no target | 4 of 10 | 5 of 10 |
+
+| Add to the address | What is there | Written journey | Local model |
+|---|---|---|---|
+| `?fault=delivery` | Delivery options work with a mouse only | `blocked`, element named | `blocked`, element named |
+| `?fault=unnamed-button` | The checkout button is only an icon, with no name | `blocked`, element named | `blocked`, element named |
+| `?fault=keyboard-trap` | Tab cannot leave the email field | `blocked` | `blocked` |
+| `?fault=add-to-cart-div` | "Add to cart" works with a mouse only | `blocked`, element named | `blocked`, element named |
+| `?fault=checkout-span` | "Checkout" works with a mouse only | `blocked`, element named | `blocked`, element named |
+| `?fault=continue-unfocusable` | Tab skips "Continue to payment" | `blocked` | `blocked` |
+| `?fault=unlabelled-email` | The email field has no name | `blocked` | `error` (missed) |
+| `?fault=unlabelled-radios` | The delivery options have no names | `blocked` | `error` (missed) |
+| `?fault=hidden-button` | "Continue to payment" is hidden from screen readers | `blocked` | `blocked` |
+| `?fault=terms-div` | A required "I agree" box works with a mouse only | `blocked` | `blocked`, element named |
+| `?harmless=clickable-card` | A clickable card around a real radio button | `passed` | `passed` |
+| `?harmless=named-icon` | An icon button that does have a name | `passed` | `passed` |
+| `?harmless=extra-links` | Extra links before the page content | `passed` | `passed` |
+| `?harmless=optional-box` | An optional checkbox | `passed` | `passed` |
+
+Measured on an Apple M5 with 16 GB. A passing run takes about 1 s with the written
+journey and 25 s with the model. Run it yourself with `npm run measure`, or
+`npm run measure -- local`, while `npm run shop` is running.
+
+How to read these numbers:
+
+- The faults were listed before the first measurement. The written journey then found 7
+  of 10, and two general bugs were fixed to reach 10. The demo shop is our own, so these
+  figures say little about other shops.
+- The model misses both fields that have no name. It reports `error`, not `blocked`,
+  because the tool cannot prove the field was the barrier.
+- Naming the element responsible works for only some kinds of fault.
+- The model gives its most predictable answer, so the 10 correct runs are nearly identical.
+- Claude Haiku 5.5 has not been measured.
 
 ### Safety
 

@@ -18,6 +18,7 @@ export class Blocked extends Error {
 
 /** A safety limit, so a page that creates new controls forever cannot loop the tool. */
 export const MAX_TABS = 300;
+const EMPTY_TABS = 5;
 
 type Target = { role: string; name: string };
 
@@ -36,17 +37,23 @@ async function tabUntil(
   visit?: (focused: Focused, seen: Set<number>) => Promise<Focused | null>,
 ): Promise<Focused> {
   const seen = new Set<number>();
+  const missed = () =>
+    new Blocked(`Tab never reached a ${target.role} named "${target.name}".`, {
+      role: target.role,
+      name: target.name,
+      visited: seen,
+    });
+  let nothing = 0;
   for (let tabs = 0; tabs < MAX_TABS; tabs++) {
     const focused = await keyboard.press('Tab');
-    if (!focused) continue;
-    if (matches(focused, target)) return focused;
-    if (seen.has(focused.id)) {
-      throw new Blocked(`Tab never reached a ${target.role} named "${target.name}".`, {
-        role: target.role,
-        name: target.name,
-        visited: seen,
-      });
+    if (!focused) {
+      // Several presses in a row with nothing focused: there is nothing here to Tab to.
+      if (++nothing === EMPTY_TABS) throw missed();
+      continue;
     }
+    nothing = 0;
+    if (matches(focused, target)) return focused;
+    if (seen.has(focused.id)) throw missed();
     seen.add(focused.id);
     const found = await visit?.(focused, seen);
     if (found) return found;
