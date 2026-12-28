@@ -12,7 +12,7 @@ mouse for other reasons, such as a motor disability.
 
 [![CI](https://github.com/muddasir03/checkpath/actions/workflows/ci.yml/badge.svg)](https://github.com/muddasir03/checkpath/actions/workflows/ci.yml)
 
-![Two views of the same checkout. With a mouse, the customer clicks Standard delivery and reaches payment. A blind customer using the keyboard can Tab to Email and then to Continue to payment, but Tab skips both delivery options, so they cannot pay. Below, Checkpath reports the block and names the element responsible.](docs/overview.png)
+![Two views of the same checkout. With a mouse, the customer clicks Standard delivery and reaches payment. A blind customer using the keyboard can Tab to Email and then to Continue to payment, but Tab skips both delivery options, so they cannot pay. Below, Checkpath reports the block, names the element responsible, suggests a fix and shows that the journey passes with it.](docs/overview.png)
 
 *An illustration of the included demo shop. The delivery options are clickable `div`s:
 they look like choices, but the Tab key never reaches them and nothing announces them as
@@ -27,6 +27,9 @@ Blocked at: Delivery method
 Element:    fieldset > div:nth-of-type(2)
 HTML:       <div class="option">○ Standard delivery</div>
 Reason:     A mouse can click it, but the keyboard cannot reach it.
+Before:     <div class="option">○ Standard delivery</div>
+After:      <div class="option"><label><input type="radio" name="choice"> Standard delivery</label></div>
+Retest:     passed with this fix applied in the browser.
 ```
 
 </details>
@@ -40,14 +43,14 @@ that screen readers depend on.
 
 ## Status
 
-Early development. Parts 1 to 3 of 6 are complete.
+Early development. Parts 1 to 4 of 6 are complete.
 
 | Part | Work | Status |
 |---|---|---|
 | 1 | Demo shop and keyboard journey | Done |
 | 2 | Name the element that causes the block | Done |
 | 3 | AI agent for shops without a written script | Done, tried on the demo shop only |
-| 4 | Suggest a fix, repeat the test, replay | Planned |
+| 4 | Suggest a fix, repeat the test, replay | Done |
 | 5 | Test on an open-source shop | Planned |
 | 6 | Video, live page and case study | Planned |
 
@@ -73,7 +76,7 @@ npm run checkpath -- run "http://localhost:5173/"                  # passed
 npm run checkpath -- run "http://localhost:5173/?fault=delivery"   # blocked
 ```
 
-Each run writes `result.json` and one screenshot per key press to `output/`.
+Each run writes `report.html`, `result.json` and one screenshot per key press to `output/`.
 
 | Result | Meaning | Exit code |
 |---|---|---|
@@ -82,6 +85,26 @@ Each run writes `result.json` and one screenshot per key press to `output/`.
 | `error` | The tool failed. This says nothing about the shop | 2 |
 
 The journey stops on the payment page. It never places an order.
+
+### Fix, retest and replay
+
+When Checkpath knows a fix for the cause, it shows the code before and after, applies it
+in the browser and runs the journey again. `passed` means the journey got past that step
+with the fix in place.
+
+| Cause | Suggested fix |
+|---|---|
+| A choice or button that only a mouse can use | A real radio button, checkbox or button inside it |
+| A button with no name | An `aria-label` |
+
+Checkpath cannot edit your source code. After you make the change there, check it with a
+saved run. A replay uses no model and costs nothing:
+
+```bash
+npm run checkpath -- replay output/<earlier passed run>/result.json "http://localhost:5173/"
+```
+
+A replay needs the `result.json` of a run that passed.
 
 ### Let AI steer
 
@@ -130,7 +153,7 @@ shop it has not been tried on.
 | Add to the address | What is wrong | Result |
 |---|---|---|
 | `?fault=delivery` | Delivery options are clickable `div`s | `blocked`, element named |
-| `?fault=unnamed-button` | The checkout button is only an icon, with no name | `blocked`, cause not found |
+| `?fault=unnamed-button` | The checkout button is only an icon, with no name | `blocked`, element named |
 | `?fault=keyboard-trap` | Tab cannot leave the email field | `blocked`, cause not found |
 | `?harmless=clickable-card` | Nothing: a clickable card around a real radio button | `passed` |
 
@@ -152,6 +175,7 @@ flowchart LR
     F -- No --> A
     F -- Yes --> G[Blocked]
     G --> H[Look for the element<br>that caused it]
+    H --> I[Apply a fix in the browser<br>and run the journey again]
     E --> A
 ```
 
@@ -169,6 +193,9 @@ After a `blocked` result, Checkpath:
 3. Rules out anything Tab reached, including an element inside or around it.
 4. Names the element only if exactly one is left. Otherwise it says `cause not found`.
 
+A button with no name shows no text to search for. If it is the only one, Checkpath gives
+it a name and runs the journey again, and reports it only if that gets further.
+
 The selector and HTML are also saved in `result.json`. They point to the element in the
 page, not to the line in your source code.
 
@@ -180,6 +207,8 @@ page, not to the line in your source code.
 | [`src/journey`](src/journey) | Keyboard actions, the journey and the runner |
 | [`src/detect`](src/detect) | Finds the element that causes a block |
 | [`src/agent`](src/agent) | Lets a model steer through an unfamiliar shop |
+| [`src/fix`](src/fix) | Writes a fix and applies it for the retest |
+| [`src/report`](src/report) | The HTML report |
 | [`src/cli`](src/cli) | The command line |
 | [`demo-shop`](demo-shop) | A React shop with a fault that can be switched on |
 | [`tests`](tests) | Unit tests and full browser journeys |
@@ -199,13 +228,15 @@ npm test
   reader and cannot replace testing with disabled people.
 - A pass means only that this journey could be completed. It does not mean a page is
   accessible or legally compliant.
-- The cause is found only if the element shows the wanted text and has its own mouse
-  listener. Icon buttons, click handling on a parent, iframes and shadow DOM are not
-  covered.
+- A mouse-only element is found only if it shows the wanted text and has its own mouse
+  listener. Click handling on a parent, iframes and shadow DOM are not covered.
 - A radio group is passed over untouched only if its choices can be read from standard
   HTML or ARIA markup. Other custom groups are walked, which selects their choices.
-- With a model, a button that has no name ends in `error`, not `blocked`, because the
-  model cannot ask for it.
+- With a model, a button with no name is reported only if it is the only one on the page
+  and naming it lets the journey reach payment. This is not tried on other websites,
+  because an unknown button could do anything.
+- Fixes are written for plain elements such as `div`. A passing retest shows that the
+  journey works, not that the fix is the best one. There is no fix for a keyboard trap.
 - With `--ai`, whichever model is used, the payment page is recognised by a main heading such as "Payment" or
   `/payment` in the address. One-page checkouts and other languages are not handled.
 - Order buttons are recognised by English wording.
