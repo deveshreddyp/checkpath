@@ -7,6 +7,8 @@ export type Focused = {
   state?: string;
   /** The chosen option of a drop-down. */
   value?: string;
+  /** Set when Tab can move within this element. `unseen` means its controls cannot be read. */
+  inside?: 'unseen' | 'parts';
 };
 
 import type { TestValue } from './testData.ts';

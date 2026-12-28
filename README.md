@@ -1,6 +1,12 @@
 # Checkpath
 
-**Can a blind customer finish your checkout?**
+![Checkpath: can a blind customer finish your checkout? The problem: one control that only works with a mouse stops a blind customer from buying, while the shop looks fine to everyone else. How we solve it: try to buy something using only the keyboard; name the step, and where possible the element, that blocks it; suggest a fix, apply it in the browser and test again.](docs/banner.png)
+
+**[Live page](https://muddasir03.github.io/checkpath/)** ·
+**[Case study](https://muddasir03.github.io/checkpath/case-study.html)** ·
+**[Sample report](https://muddasir03.github.io/checkpath/report/report.html)** ·
+**[Contribute](#contributing)** ·
+**[Limitations](#limitations)**
 
 Many blind people shop online with a **screen reader**, which reads the page aloud, and a
 keyboard. A mouse is little use when you cannot see the pointer. If a control only works
@@ -43,11 +49,7 @@ that screen readers depend on.
 
 ## Status
 
-**[Live page](https://muddasir03.github.io/checkpath/)** with a short video, a practice shop to try
-with your own keyboard and a sample report ·
-**[Case study](https://muddasir03.github.io/checkpath/case-study.html)**
-
-All 6 planned parts are done.
+All 6 planned parts are done. Read the [limitations](#limitations) before relying on a result.
 
 It has completed the checkout on the included demo shop and on one open-source shop,
 [Spree](#test-on-a-real-shop-spree), run locally. It has not been tried on other shops.
@@ -276,27 +278,67 @@ npm run typecheck
 npm test
 ```
 
-## Limits
+## Limitations
 
-- It tests keyboard access and the accessibility tree. It does not use a real screen
-  reader and cannot replace testing with disabled people.
-- A pass means only that this journey could be completed. It does not mean a page is
-  accessible or legally compliant.
-- A mouse-only element is found only if it shows the wanted text and has its own mouse
-  listener. Click handling on a parent, iframes and shadow DOM are not covered.
-- A radio group is passed over untouched only if its choices can be read from standard
-  HTML or ARIA markup. Other custom groups are walked, which selects their choices.
-- With a model, a button with no name is reported only if it is the only one on the page
-  and naming it lets the journey reach payment. This is not tried on other websites,
-  because an unknown button could do anything.
-- Fixes are written for plain elements such as `div`. A passing retest shows that the
-  journey works, not that the fix is the best one. There is no fix for a keyboard trap.
-- With `--ai`, whichever model is used, the payment page is recognised by a main heading such as "Payment" or
-  `/payment` in the address. One-page checkouts and other languages are not handled.
-- Order buttons are recognised by English wording.
+A result describes one keyboard path through one shop. It is a finding to check, not a
+certificate.
+
+**What it does not test**
+
+- It is not a screen reader. It does not check what is announced, whether error messages are
+  read out, reading order, visible focus, contrast, zoom or image descriptions.
+- Only one purchase path, up to payment. The card form and placing the order are not tested.
+- Only Chromium, at one desktop window size. No phones or touch.
+- It does not sign in, solve CAPTCHAs or get past bot protection.
+
+**Where it can fail**
+
+- Controls inside embedded frames, such as many card and address widgets, and inside closed
+  web components cannot be read. Looking for one ends in `error`.
 - Menus and toolbars that are moved through with arrow keys are not handled.
-- The safety guard covers the pages the journey visits. Files a page loads, such as
-  images and scripts, can still come from elsewhere.
+- A mouse-only element is found only if it shows the wanted text and has its own mouse
+  listener. A click handled by a parent element is not traced.
+- A custom radio group whose choices cannot be read is walked through, which selects them.
+- A button with no name is reported only if it is the only one on the page and naming it
+  lets the journey get further. This is not tried on other websites.
+- On a one-page checkout, it does not check for missing required fields inside web components.
+- Only standard drop-down lists can be chosen from. Custom-built ones end in `error`.
+- With the model, form fields and radio buttons that have no name are missed (`error`).
+- The element responsible is named for only about half of the planted faults.
+- A suggested fix is a patch tried in the browser, not a change to your source code. A
+  passing retest does not mean it is the best fix. There is no fix for a keyboard trap.
+- The guard that keeps the tool on your computer covers the pages it visits. Images and
+  scripts on those pages can still come from elsewhere.
+
+**Language and test details**
+
+- English only. Form fields, the payment page and order buttons are recognised by English
+  wording. **On a shop in another language it may not recognise an order button**, so use it
+  only on a test shop that cannot take a real order.
+- One set of made-up details, with a United States address.
+
+**The AI model**
+
+- The written journey works only on the demo shop. Any other shop needs a model.
+- A small local model can get lost, and another model or shop may give other results.
+- Claude Haiku 5.5 has not been measured.
+
+**How far it has been proven**
+
+- The demo shop is small and our own. One outside shop has been tried, on one path, in
+  development mode, after its test setup was corrected.
+- No blind person has tested the tool or its report yet.
+
+## Contributing
+
+**You are welcome here.** Whether you write code, test shops or use a screen reader, you can
+help make shopping work for blind people.
+
+- Start with a [good first issue](https://github.com/muddasir03/checkpath/contribute).
+- Tell us about a wrong result or a barrier you meet, in [an issue](https://github.com/muddasir03/checkpath/issues).
+- Want to join and build this with us? Open an issue and say hello.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) to get set up.
 
 ## License
 

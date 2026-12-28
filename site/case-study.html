@@ -80,18 +80,28 @@
 
   <h2>Limits</h2>
   <ul>
-    <li>With the model, both fields that have no name are missed. The run ends in <em>error</em>.</li>
+    <li>It tests one keyboard path. It is not a screen reader and does not check what is announced,
+      visible focus or contrast.</li>
+    <li>Embedded frames, such as many card widgets, and closed web components cannot be read.</li>
+    <li>It works in English only. On another language it may not recognise an order button, so it
+      belongs on test shops that cannot take a real order.</li>
+    <li>With the model, fields that have no name are missed. The run ends in <em>error</em>.</li>
     <li>The element responsible is named for only about half of the planted faults.</li>
     <li>The practice shop is small and our own. Only one outside shop has been tried, on one path.</li>
-    <li>The model gives its most predictable answer, so repeated runs are nearly identical.</li>
     <li>The paid model option, Claude Haiku 5.5, has not been measured.</li>
     <li>No blind person has tested the tool or its report yet.</li>
     <li>A pass does not mean a site is accessible or meets any law.</li>
   </ul>
+  <p><a href="https://github.com/muddasir03/checkpath#limitations">The full list of limitations</a></p>
+
+  <h2>A bug found after finishing</h2>
+  <p>While writing down the limits, a check showed that a reachable button inside a web component
+  or an embedded frame was reported as <em>blocked</em>: a false alarm. Web components are now
+  read, and a frame the tool cannot see into ends in <em>error</em>.</p>
 
   <h2>What would come next</h2>
   <p>Test with blind shoppers, try more shops with their owners' written permission, and report
-  unnamed form fields as barriers.</p>
+  unnamed form fields as barriers. <a href="https://github.com/muddasir03/checkpath/blob/main/CONTRIBUTING.md">Help is welcome</a>.</p>
 </main>
 <footer><p>Built by Muddasar Hussain.</p></footer>
 </body>

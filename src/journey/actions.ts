@@ -37,12 +37,20 @@ async function tabUntil(
   visit?: (focused: Focused, seen: Set<number>) => Promise<Focused | null>,
 ): Promise<Focused> {
   const seen = new Set<number>();
-  const missed = () =>
-    new Blocked(`Tab never reached a ${target.role} named "${target.name}".`, {
+  /** Set once Tab has gone somewhere this tool cannot read, so it cannot rule the control out. */
+  let unseen = false;
+  const missed = () => {
+    if (unseen) {
+      throw new Error(
+        `Could not find a ${target.role} named "${target.name}". It may be inside an embedded frame, which this tool cannot read.`,
+      );
+    }
+    return new Blocked(`Tab never reached a ${target.role} named "${target.name}".`, {
       role: target.role,
       name: target.name,
       visited: seen,
     });
+  };
   let nothing = 0;
   for (let tabs = 0; tabs < MAX_TABS; tabs++) {
     const focused = await keyboard.press('Tab');
@@ -53,11 +61,18 @@ async function tabUntil(
     }
     nothing = 0;
     if (matches(focused, target)) return focused;
+    if (focused.inside) {
+      // Meeting it again does not mean that Tab has been all the way round.
+      unseen ||= focused.inside === 'unseen';
+      seen.add(focused.id);
+      continue;
+    }
     if (seen.has(focused.id)) throw missed();
     seen.add(focused.id);
     const found = await visit?.(focused, seen);
     if (found) return found;
   }
+  if (unseen) missed();
   // Not a verdict about the shop: the tool stopped before it had searched everything.
   throw new Error(`Gave up after ${MAX_TABS} Tab presses looking for "${target.name}".`);
 }

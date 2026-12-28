@@ -5,6 +5,16 @@ const STATES = ['checked', 'disabled', 'expanded', 'pressed', 'required', 'inval
 
 async function readElement(cdp: CDPSession, objectId: string): Promise<Focused> {
   const { node } = await cdp.send('DOM.describeNode', { objectId });
+  const attributes = node.attributes ?? [];
+  const type = attributes[attributes.indexOf('type') + 1] ?? '';
+  // Focus stays on one element while Tab moves about inside these.
+  const inside =
+    node.nodeName === 'IFRAME' || node.nodeName === 'FRAME' ||
+    node.shadowRoots?.some((root) => root.shadowRootType === 'closed')
+      ? 'unseen'
+      : node.nodeName === 'INPUT' && /^(date|time|datetime-local|month|week)$/.test(type)
+        ? 'parts'
+        : undefined;
   const { nodes } = await cdp.send('Accessibility.getPartialAXTree', {
     objectId,
     fetchRelatives: false,
@@ -13,7 +23,12 @@ async function readElement(cdp: CDPSession, objectId: string): Promise<Focused> 
   // Chromium still names a hidden element once it has focus. A screen reader may not.
   const hidden = await cdp.send('Runtime.callFunctionOn', {
     objectId,
-    functionDeclaration: `function () { return !!this.closest('[aria-hidden="true"]'); }`,
+    functionDeclaration: `function () {
+      for (let element = this; element; element = element.getRootNode().host) {
+        if (element.closest('[aria-hidden="true"]')) return true;
+      }
+      return false;
+    }`,
     returnByValue: true,
   });
   const entry = hidden.result.value ? undefined : nodes[0];
@@ -27,21 +42,29 @@ async function readElement(cdp: CDPSession, objectId: string): Promise<Focused> 
     role: String(entry?.role?.value ?? ''),
     name: String(entry?.name?.value ?? ''),
     ...(state && { state }),
+    ...(inside && { inside }),
     ...(entry?.role?.value === 'combobox' && { value: String(entry.value?.value ?? '') }),
   };
 }
 
+/** Runs in the page. The focused element, looking inside web components. */
+const FOCUSED = `(() => {
+  let element = document.activeElement;
+  while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement;
+  return element;
+})()`;
+
 /** Reads the focused element's entry in Chromium's accessibility tree. */
 export async function readFocused(cdp: CDPSession): Promise<Focused | null> {
   const { result } = await cdp.send('Runtime.evaluate', {
-    expression: 'document.activeElement === document.body ? null : document.activeElement',
+    expression: `${FOCUSED} === document.body ? null : ${FOCUSED}`,
   });
   return result.objectId ? readElement(cdp, result.objectId) : null;
 }
 
 /** Runs in the page. The radio buttons that share a group with the focused one. */
 const GROUP = `(() => {
-  const focused = document.activeElement;
+  const focused = ${FOCUSED};
   if (focused instanceof HTMLInputElement && focused.type === 'radio') {
     if (!focused.name) return [focused];
     return [...focused.getRootNode().querySelectorAll('input[type="radio"]')].filter(

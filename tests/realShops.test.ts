@@ -189,3 +189,31 @@ describe('a page where the control cannot be had at all', () => {
     await expect(reach(keyboard, 'button', 'Add to cart')).rejects.toBeInstanceOf(Blocked);
   });
 });
+
+describe('controls that are not at the top of the page', () => {
+  const buttons = '<button>One</button><button>Two</button>';
+  const component = (mode: string) =>
+    `<main><x-a></x-a></main><script>customElements.define('x-a', class extends HTMLElement {
+      constructor() { super(); this.attachShadow({ mode: '${mode}' }).innerHTML = '${buttons}'; }
+    });</script>`;
+
+  it.each([
+    ['an open web component', component('open')],
+    ['past a date field', `<main><input type="date" aria-label="Day"><button>Two</button></main>`],
+  ])('are reached: %s', async (_, html) => {
+    const { keyboard } = await open(html);
+
+    await expect(reach(keyboard, 'button', 'Two')).resolves.toBeUndefined();
+  });
+
+  it.each([
+    ['an embedded frame', `<main><button>A</button><iframe srcdoc="${buttons.replaceAll('"', '&quot;')}"></iframe></main>`],
+    ['a closed web component', component('closed')],
+  ])('are not blamed on the shop: %s', async (_, html) => {
+    const { keyboard } = await open(html);
+    const search = reach(keyboard, 'button', 'Two');
+
+    await expect(search).rejects.toThrow('cannot read');
+    await expect(search).rejects.not.toBeInstanceOf(Blocked);
+  });
+});
