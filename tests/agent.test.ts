@@ -88,6 +88,15 @@ describe('a journey steered by a model', () => {
     expect(result.blockedAt?.selector).toBe('fieldset > div:nth-of-type(2)');
   });
 
+  it('will not press a button that has no name, even if the model asks', async () => {
+    const press = act('activate', 'button', '');
+    const model = scripted([...toCheckout.slice(0, 2), press, press]);
+    const result = await run(model.decide, '?fault=unnamed-button', { maxActions: 4 });
+
+    expect(result.status).not.toBe('passed');
+    expect(model.seen[3]?.history.at(-1)).toContain('it has no name');
+  });
+
   it('proves a nameless button is the barrier before blaming it', async () => {
     const model = scripted([
       ...toCheckout.slice(0, 2),

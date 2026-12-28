@@ -45,20 +45,17 @@ that screen readers depend on.
 
 Early development. Parts 1 to 5 of 6 are done.
 
-**The main goal is not yet met.** Checkpath is meant to tell whether a blind customer can
-get through a real shop's checkout. It does this on the included demo shop, but on the one
-real shop tried so far it could not reach the payment page, so it has no answer there.
+It has completed the checkout on the included demo shop and on one open-source shop,
+[Spree](#test-on-a-real-shop-spree), run locally. It has not been tried on other shops.
 
 | Part | Work | Status |
 |---|---|---|
 | 1 | Demo shop and keyboard journey | Done |
 | 2 | Name the element that causes the block | Done |
-| 3 | AI agent for shops without a written script | Done, tried on the demo shop only |
+| 3 | AI agent for shops without a written script | Done |
 | 4 | Suggest a fix, repeat the test, replay | Done |
-| 5 | Test on an open-source shop | Tested: the checkout was not completed |
+| 5 | Test on an open-source shop | Done |
 | 6 | Video, live page and case study | Planned |
-
-See [the Spree test](#test-on-a-real-shop-spree) for what happened.
 
 ## Try it
 
@@ -134,13 +131,16 @@ npm run checkpath -- run "http://localhost:5173/" --ai claude
 
 | Model | Correct demo shop | Delivery fault | Time per run |
 |---|---|---|---|
-| `qwen3:14b` on an Apple M5, 16 GB | 3 of 3 passed | 1 of 1 blocked | 33 to 37 s passed, 100 s blocked |
+| `qwen3:14b` on an Apple M5, 16 GB | 1 of 1 passed | 1 of 1 blocked | About 25 s passed, 60 s blocked |
 | Claude Haiku 5.5 | Not yet measured | Not yet measured | Not yet measured |
 
 These runs use the demo shop only, with the model set to give its most predictable
 answer, so repeated runs are nearly identical. They do not show how a model copes with a
 shop it has not been tried on.
 
+- **Code fills the forms.** Fields it recognises on a checkout, and the box agreeing to
+  terms, are filled by the tool itself, by keyboard. The model chooses everything else.
+- **No guessing at nameless buttons.** A button without a name is not pressed.
 - **The model never gives the verdict.** `blocked` needs proof: a real control the
   keyboard cannot reach, or an element only a mouse can use. If the model gets lost,
   the result is `error`.
@@ -169,27 +169,25 @@ its owner has agreed in writing.
 ## Test on a real shop (Spree)
 
 [Spree](https://spreecommerce.org) with its Next.js storefront, run on the same computer
-with the local model.
+with the local model. The goal was "Buy one product".
 
 | Run | Result | What happened |
 |---|---|---|
 | First, tool unchanged | `blocked`, **false alarm** | The page changed while the model was thinking, and the tool blamed the shop |
-| Last | `error` | Filled the delivery form but never the email, then kept asking to press "Place Order" until the action limit |
+| After the first fixes | `error` | The model never filled the email field |
+| After code filled the forms, shop as set up | `error` | The test shop could not take an order from anyone |
+| After correcting the shop, and again with the final code | `passed` | Reached "Place Order" by keyboard without pressing it, in under 90 s |
 
-The first run led to these fixes: wait for the page to settle, never judge from an old
-reading of the page, work dropdown lists, recognise a one-page checkout without pressing
-the order button, read the page in its real order, and look again before believing the
-model is stuck.
+What the first runs led to: the tool waits for the page to settle, reads it in its real
+order, fills the fields it recognises without the model, works dropdown lists and one-page
+checkouts, and never judges from an old reading of the page.
 
-What is still not known or not working:
+The test shop's faults were in its setup, not in Spree: a United States market had been
+added without any delivery zone, price or visible payment method. All three were
+corrected. It ran in development mode.
 
-- No run has reached payment on Spree, so it is not known whether a blind customer can.
-- The free local model misses fields on a long one-page checkout.
-- Claude has not been measured, here or on the demo shop.
-- Two later changes, to how the model's requests are handled, have not been run on Spree.
-
-Two changes were made to the test shop: a United States market was added, because the
-sample products had no prices in the default one, and it ran in development mode.
+A pass means this one path worked with a keyboard. It does not mean the shop is
+accessible.
 
 ## How it works
 

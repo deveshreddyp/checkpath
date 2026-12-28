@@ -7,6 +7,7 @@ import { reachedPayment } from '../journey/payment.ts';
 import { ORDERS, perform } from '../journey/perform.ts';
 import type { Action, Keyboard } from '../journey/types.ts';
 import type { Decide, Decision } from './decision.ts';
+import { nextField } from './fillForm.ts';
 
 export type Limits = {
   maxActions: number;
@@ -36,13 +37,13 @@ export function describe(nodes: Node[]): string {
     .slice(0, PAGE_LIMIT);
 }
 
-/** The model ran out of ways forward. Naming this button may show that it was the barrier. */
+/** The model got no further. Naming this button may show that it was the barrier. */
 export class Unproven extends Error {
   readonly cause: Cause;
   readonly task: string;
 
   constructor(cause: Cause, task: string) {
-    super('The model could not find a way to continue.');
+    super('The model did not get to payment.');
     this.cause = cause;
     this.task = task;
   }
@@ -52,9 +53,12 @@ function toAction({ action, role, name, value, task }: Decision): Action | null 
   if (action === 'activate' && (role === 'button' || role === 'link')) {
     return { task, kind: 'activate', role, name };
   }
-  // Models also say "select" for a radio button, and there is only one thing it can mean.
-  if ((action === 'choose' || action === 'select') && role === 'radio') return { task, kind: 'choose', name };
-  if (action === 'check' && role === 'checkbox') return { task, kind: 'check', name };
+  // Models say "activate", "select", "choose" and "check" loosely. For a radio button or a
+  // checkbox the role already says what can be done with it.
+  if (action !== 'fill' && action !== 'give_up') {
+    if (role === 'radio') return { task, kind: 'choose', name };
+    if (role === 'checkbox') return { task, kind: 'check', name };
+  }
   if (action === 'fill' && role === 'textbox' && value !== 'none') {
     return { task, kind: 'fill', name, value };
   }
@@ -88,6 +92,14 @@ export async function runAgent(session: Session): Promise<void> {
   let task = '';
   /** The page as it was when a button or link was last pressed. */
   let pressedOn: string | undefined;
+  const filled = new Set<string>();
+
+  /** Ends a run that the model could not finish, noting a button that may be the reason. */
+  const stuck = async (nodes: Node[], message: string) => {
+    const ids = nodes.flatMap((n) => (n.role === 'button' && !n.name && !n.disabled && n.id ? [n.id] : []));
+    const cause = session.tryUnnamed ? await findUnnamedButton(cdp, ids) : null;
+    return cause ? new Unproven(cause, task) : new Error(message);
+  };
 
   for (;;) {
     const nodes = await settle(page, cdp);
@@ -99,15 +111,22 @@ export async function runAgent(session: Session): Promise<void> {
     }
     pressedOn = undefined;
 
-    if (usage.calls >= limits.maxActions) {
-      throw new Error(`Stopped after ${usage.calls} actions without reaching payment.`);
+    const field = nextField(page.url(), nodes, filled);
+    let decision: Decision;
+    if (field) {
+      decision = field;
+    } else {
+      if (usage.calls >= limits.maxActions) {
+        throw await stuck(nodes, `Stopped after ${usage.calls} actions without reaching payment.`);
+      }
+      if (usage.costUsd >= limits.maxCostUsd) {
+        throw new Error(`Stopped at the spending limit of $${limits.maxCostUsd}.`);
+      }
+      const answer = await decide({ goal, page: describe(nodes), history });
+      decision = answer.decision;
+      usage.calls += 1;
+      usage.costUsd += answer.costUsd;
     }
-    if (usage.costUsd >= limits.maxCostUsd) {
-      throw new Error(`Stopped at the spending limit of $${limits.maxCostUsd}.`);
-    }
-    const { decision, costUsd } = await decide({ goal, page: describe(nodes), history });
-    usage.calls += 1;
-    usage.costUsd += costUsd;
     // Giving up is not a step of the purchase, so the last real step keeps its name.
     if (decision.action !== 'give_up') onTask((task = decision.task));
 
@@ -120,10 +139,12 @@ export async function runAgent(session: Session): Promise<void> {
         reject('the page had not finished loading');
         continue;
       }
-      const ids = nodes.flatMap((n) => (n.role === 'button' && !n.name && !n.disabled && n.id ? [n.id] : []));
-      const cause = session.tryUnnamed ? await findUnnamedButton(cdp, ids) : null;
-      if (cause) throw new Unproven(cause, task);
-      throw new Error('The model could not find a way to continue.');
+      throw await stuck(nodes, 'The model could not find a way to continue.');
+    }
+    // A screen reader would only say "button", so a blind customer could not choose it.
+    if (!name.trim()) {
+      reject('it has no name, so a blind customer cannot know what it does');
+      continue;
     }
     if (ORDERS.test(name)) {
       reject('ordering and paying are forbidden');
@@ -160,6 +181,11 @@ export async function runAgent(session: Session): Promise<void> {
       history.push(`${request}: done`);
       onDone(next);
     } catch (error) {
+      // A list this tool cannot work need not stop a journey it chose to fill itself.
+      if (field && !(error instanceof Blocked)) {
+        reject('it could not be filled');
+        continue;
+      }
       if (!(error instanceof Blocked) || !error.missed) throw error;
       // Never blame the shop using an old reading: the page must still be the one searched.
       await settle(page, cdp);

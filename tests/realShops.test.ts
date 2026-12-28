@@ -55,7 +55,7 @@ async function agentOn(html: string, meanwhile: (page: Page) => Promise<unknown>
   return { error: await run.catch((e: unknown) => e), histories };
 }
 
-it('takes "select" on a radio button to mean choosing it', async () => {
+it.each(['select', 'activate'] as const)('takes "%s" on a radio button to mean choosing it', async (word) => {
   const { page, cdp, keyboard } = await open(
     '<main><label><input type="radio" name="d">Express</label></main>',
   );
@@ -69,7 +69,7 @@ it('takes "select" on a radio button to mean choosing it', async () => {
     tryUnnamed: false,
     onTask: () => {},
     onDone: () => {},
-    decide: async () => ({ decision: act('select', 'radio', 'Express'), costUsd: 0 }),
+    decide: async () => ({ decision: act(word, 'radio', 'Express'), costUsd: 0 }),
   });
 
   await expect(run).rejects.toThrow('Stopped after 1');
