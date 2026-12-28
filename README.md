@@ -40,19 +40,19 @@ that screen readers depend on.
 
 ## Status
 
-Early development. Parts 1 and 2 of 6 are complete.
+Early development. Parts 1 to 3 of 6 are complete.
 
 | Part | Work | Status |
 |---|---|---|
 | 1 | Demo shop and keyboard journey | Done |
 | 2 | Name the element that causes the block | Done |
-| 3 | AI agent for shops without a written script | Planned |
+| 3 | AI agent for shops without a written script | Done, tried on the demo shop only |
 | 4 | Suggest a fix, repeat the test, replay | Planned |
 | 5 | Test on an open-source shop | Planned |
 | 6 | Video, live page and case study | Planned |
 
-Today it runs a hand-written journey through the included demo shop. It does not yet
-work on other shops.
+So far it has been tried only on the included demo shop. How well it handles a real shop
+is not yet known.
 
 ## Try it
 
@@ -82,6 +82,48 @@ Each run writes `result.json` and one screenshot per key press to `output/`.
 | `error` | The tool failed. This says nothing about the shop | 2 |
 
 The journey stops on the payment page. It never places an order.
+
+### Let AI steer
+
+For a shop without a written journey, let a model choose each step. It is given the page
+as its accessibility tree and picks the next action from a fixed list. The keyboard code
+carries it out.
+
+**Free, on your own computer**, with [Ollama](https://ollama.com):
+
+```bash
+ollama pull qwen3:14b     # about 9 GB, once
+ollama serve              # skip if Ollama is already running
+npm run checkpath -- run "http://localhost:5173/" --ai local
+```
+
+Use `--model` to choose another Ollama model.
+
+**Or with Claude Haiku 5.5**, using your own API key, billed to you:
+
+```bash
+cp .env.example .env      # then add your key
+npm run checkpath -- run "http://localhost:5173/" --ai claude
+```
+
+| Model | Correct demo shop | Delivery fault | Time per run |
+|---|---|---|---|
+| `qwen3:14b` on an Apple M5, 16 GB | 10 of 10 passed | 3 of 3 blocked | 22 to 32 s |
+| Claude Haiku 5.5 | Not yet measured | Not yet measured | Not yet measured |
+
+These runs use the demo shop only, with the model set to give its most predictable
+answer, so repeated runs are nearly identical. They do not show how a model copes with a
+shop it has not been tried on.
+
+- **The model never gives the verdict.** `blocked` needs proof: a real control the
+  keyboard cannot reach, or an element only a mouse can use. If the model gets lost,
+  the result is `error`.
+- **It cannot order.** Order and pay buttons are refused, typed text comes from fixed
+  made-up details, and the run stops at the payment page.
+- **Limits.** A run stops after 30 actions, or about $0.10 with Claude. Change them
+  with `--max-actions` and `--max-cost`.
+- **Privacy.** A local model keeps page text on your computer. With Claude, the text of
+  each page is sent to Anthropic. Screenshots are never sent.
 
 ### Cases in the demo shop
 
@@ -137,6 +179,7 @@ page, not to the line in your source code.
 | [`src/browser`](src/browser) | Reads the focused control from Chromium |
 | [`src/journey`](src/journey) | Keyboard actions, the journey and the runner |
 | [`src/detect`](src/detect) | Finds the element that causes a block |
+| [`src/agent`](src/agent) | Lets a model steer through an unfamiliar shop |
 | [`src/cli`](src/cli) | The command line |
 | [`demo-shop`](demo-shop) | A React shop with a fault that can be switched on |
 | [`tests`](tests) | Unit tests and full browser journeys |
@@ -161,6 +204,12 @@ npm test
   covered.
 - A radio group is passed over untouched only if its choices can be read from standard
   HTML or ARIA markup. Other custom groups are walked, which selects their choices.
+- With a model, a button that has no name ends in `error`, not `blocked`, because the
+  model cannot ask for it.
+- With `--ai`, whichever model is used, the payment page is recognised by a main heading such as "Payment" or
+  `/payment` in the address. One-page checkouts and other languages are not handled.
+- Order buttons are recognised by English wording.
+- Menus and toolbars that are moved through with arrow keys are not handled.
 - The safety guard covers the pages the journey visits. Files a page loads, such as
   images and scripts, can still come from elsewhere.
 

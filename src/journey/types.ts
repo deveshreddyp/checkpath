@@ -33,4 +33,6 @@ export type Result = {
   /** `selector` and `html` are present only when the guilty element was identified. */
   blockedAt?: { task: string; reason: string; selector?: string; html?: string };
   error?: string;
+  /** Present when a model steered the journey. */
+  ai?: { calls: number; costUsd: number };
 };

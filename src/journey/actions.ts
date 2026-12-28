@@ -1,3 +1,4 @@
+import type { Cause } from '../detect/findCause.ts';
 import type { Focused, Keyboard } from './types.ts';
 
 /** The control a search could not reach, and everything it did reach instead. */
@@ -6,6 +7,8 @@ export type Missed = { name: string; visited: Set<number> };
 /** The shop stopped the customer. */
 export class Blocked extends Error {
   readonly missed: Missed | undefined;
+  /** Set when the guilty element has already been identified. */
+  found?: Cause;
 
   constructor(message: string, missed?: Missed) {
     super(message);
@@ -58,7 +61,14 @@ export async function activate(keyboard: Keyboard, role: 'button' | 'link', name
 
 export async function fillIn(keyboard: Keyboard, name: string, text: string) {
   await tabUntil(keyboard, { role: 'textbox', name });
+  // Replace whatever is there, so filling a field twice does not double the text.
+  await keyboard.press('ControlOrMeta+a');
   await keyboard.type(text);
+}
+
+export async function tickCheckbox(keyboard: Keyboard, name: string) {
+  const found = await tabUntil(keyboard, { role: 'checkbox', name });
+  if (!found.state?.split(', ').includes('checked')) await keyboard.press('Space');
 }
 
 /**

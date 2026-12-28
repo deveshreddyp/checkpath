@@ -1,6 +1,8 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium, errors, type CDPSession, type Page } from 'playwright';
+import type { Decide } from '../agent/decision.ts';
+import { DEFAULT_LIMITS, runAgent, type Limits } from '../agent/runAgent.ts';
 import { createKeyboard } from '../browser/keyboard.ts';
 import { isLocal, refusal, stayLocal } from '../browser/safety.ts';
 import { findCause } from '../detect/findCause.ts';
@@ -14,6 +16,8 @@ export type Options = {
   outputDir: string;
   /** Set only when the owner of a website elsewhere has agreed in writing. */
   allowRemote?: boolean;
+  /** Lets a model steer through a shop that has no written journey. */
+  agent?: { decide: Decide; limits?: Partial<Limits> };
 };
 
 async function showsPage(page: Page, heading: string): Promise<boolean> {
@@ -29,7 +33,7 @@ async function showsPage(page: Page, heading: string): Promise<boolean> {
 
 /** Runs the journey and writes `result.json` and one screenshot per key press. */
 export async function runJourney(options: Options): Promise<Result> {
-  const { url, goal, outputDir, allowRemote = false } = options;
+  const { url, goal, outputDir, allowRemote = false, agent } = options;
   const result: Result = { goal, status: 'error', steps: [] };
   await mkdir(join(outputDir, 'screenshots'), { recursive: true });
   let browser;
@@ -62,18 +66,32 @@ export async function runJourney(options: Options): Promise<Result> {
     const response = await page.goto(url);
     if (!response?.ok()) throw new Error(`The page answered with status ${response?.status()}.`);
 
-    for (const [index, current] of tasks.entries()) {
-      // Checked before `task` moves on, so a missing page is blamed on the task that led to it.
-      if (!(await showsPage(page, current.page))) {
-        // If the very first page is wrong, this is not the shop the script was written for.
-        if (index === 0) throw new Error(`No "${current.page}" heading at ${url}.`);
-        throw new Blocked(`The "${current.page}" page did not appear.`);
+    if (agent) {
+      result.ai = { calls: 0, costUsd: 0 };
+      await runAgent({
+        page,
+        cdp: session,
+        keyboard,
+        goal,
+        decide: agent.decide,
+        limits: { ...DEFAULT_LIMITS, ...agent.limits },
+        usage: result.ai,
+        onTask: (name) => (task = name),
+      });
+    } else {
+      for (const [index, current] of tasks.entries()) {
+        // Checked before `task` moves on, so a missing page is blamed on the task that led to it.
+        if (!(await showsPage(page, current.page))) {
+          // If the very first page is wrong, this is not the shop the script was written for.
+          if (index === 0) throw new Error(`No "${current.page}" heading at ${url}.`);
+          throw new Blocked(`The "${current.page}" page did not appear.`);
+        }
+        task = current.name;
+        await current.perform(keyboard);
       }
-      task = current.name;
-      await current.perform(keyboard);
-    }
-    if (!(await showsPage(page, finalPage))) {
-      throw new Blocked(`The "${finalPage}" page did not appear.`);
+      if (!(await showsPage(page, finalPage))) {
+        throw new Blocked(`The "${finalPage}" page did not appear.`);
+      }
     }
     result.status = 'passed';
   } catch (error) {
@@ -86,7 +104,8 @@ export async function runJourney(options: Options): Promise<Result> {
       result.blockedAt = { task, reason: error.message };
       if (error.missed && cdp) {
         try {
-          const cause = await findCause(cdp, error.missed.name, error.missed.visited);
+          const cause =
+            error.found ?? (await findCause(cdp, error.missed.name, error.missed.visited));
           if (cause) {
             const reason = 'A mouse can click it, but the keyboard cannot reach it.';
             result.blockedAt = { task, reason, ...cause };
