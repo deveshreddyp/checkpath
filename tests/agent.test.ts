@@ -87,6 +87,30 @@ describe('a journey steered by a model', () => {
     expect(result.blockedAt?.selector).toBe('fieldset > div:nth-of-type(2)');
   });
 
+  it('proves a nameless button is the barrier before blaming it', async () => {
+    const model = scripted([
+      ...toCheckout.slice(0, 2),
+      giveUp,
+      // The retest, where the button has been given a name.
+      ...toCheckout.slice(0, 2),
+      act('activate', 'button', 'Continue'),
+      ...finish,
+    ]);
+    const result = await run(model.decide, '?fault=unnamed-button');
+
+    expect(result.status).toBe('blocked');
+    expect(result.blockedAt?.selector).toBe('main > button');
+    expect(result.suggestedFix?.retest).toBe('passed');
+    expect(result.suggestedFix?.detail).toContain('stand-in');
+  });
+
+  it('stays an error when naming the button does not help', async () => {
+    const result = await run(scripted(toCheckout.slice(0, 2)).decide, '?fault=unnamed-button');
+
+    expect(result.status).toBe('error');
+    expect(result.blockedAt).toBeUndefined();
+  });
+
   it('is blocked when a real control cannot be reached', async () => {
     const result = await run(scripted([...toCheckout, ...finish]).decide, '?fault=keyboard-trap');
 

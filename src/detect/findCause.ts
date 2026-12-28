@@ -1,6 +1,11 @@
 import type { CDPSession } from 'playwright';
 
-export type Cause = { selector: string; html: string };
+export type Cause = {
+  selector: string;
+  html: string;
+  /** `unnamed` is a guess until a retest shows that naming the button helps. */
+  kind: 'mouse-only' | 'unnamed';
+};
 
 const MOUSE_EVENTS = ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup'];
 const HTML_LIMIT = 500;
@@ -113,11 +118,39 @@ export async function findCause(
   }
   if (await isTrue(cdp, suspect, OVERLAPS, reached)) return null;
 
+  return describeElement(cdp, suspect, 'mouse-only');
+}
+
+async function describeElement(
+  cdp: CDPSession,
+  objectId: string,
+  kind: Cause['kind'],
+): Promise<Cause> {
   const { result } = await cdp.send('Runtime.callFunctionOn', {
-    objectId: suspect,
+    objectId,
     functionDeclaration: DESCRIBE,
     arguments: [{ value: HTML_LIMIT }],
     returnByValue: true,
   });
-  return result.value as Cause;
+  return { ...(result.value as { selector: string; html: string }), kind };
+}
+
+/** Finds a button that has no name, if there is exactly one among these elements. */
+export async function findUnnamedButton(
+  cdp: CDPSession,
+  candidates: Iterable<number>,
+): Promise<Cause | null> {
+  const unnamed: number[] = [];
+  for (const backendNodeId of candidates) {
+    const { nodes } = await cdp.send('Accessibility.getPartialAXTree', {
+      backendNodeId,
+      fetchRelatives: false,
+    });
+    const entry = nodes[0];
+    if (entry?.role?.value === 'button' && !entry.name?.value) unnamed.push(backendNodeId);
+  }
+  const [only, ...others] = unnamed;
+  if (only === undefined || others.length > 0) return null;
+  const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: only });
+  return describeElement(cdp, object.objectId!, 'unnamed');
 }

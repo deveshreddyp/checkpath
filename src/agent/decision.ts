@@ -1,14 +1,4 @@
-/** Made-up details. The AI chooses which kind to type, never the text itself. */
-export const TEST_DATA = {
-  email: 'test@example.com',
-  'first name': 'Test',
-  'last name': 'Customer',
-  'full name': 'Test Customer',
-  address: '1 Test Street',
-  city: 'Berlin',
-  postcode: '10115',
-  phone: '030 0000000',
-} as const;
+import { TEST_DATA, type TestValue } from '../journey/testData.ts';
 
 export const ACTIONS = ['activate', 'choose', 'check', 'fill', 'give_up'] as const;
 export const ROLES = ['button', 'link', 'radio', 'checkbox', 'textbox', 'none'] as const;
@@ -17,7 +7,7 @@ export type Decision = {
   action: (typeof ACTIONS)[number];
   role: (typeof ROLES)[number];
   name: string;
-  value: keyof typeof TEST_DATA | 'none';
+  value: TestValue | 'none';
   task: string;
 };
 

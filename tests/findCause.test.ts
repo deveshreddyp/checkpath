@@ -37,6 +37,7 @@ describe('findCause', () => {
     expect(cause).toEqual({
       selector: 'section > div',
       html: '<div onclick="void 0">○ Pay now</div>',
+      kind: 'mouse-only',
     });
   });
 

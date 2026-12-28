@@ -1,6 +1,7 @@
 import type { CDPSession } from 'playwright';
 
 export type Node = {
+  id?: number;
   role: string;
   name: string;
   level?: number;
@@ -26,6 +27,7 @@ export async function readPage(cdp: CDPSession): Promise<Node[]> {
     const value = String(node.value?.value ?? '');
     return [
       {
+        ...(node.backendDOMNodeId && { id: node.backendDOMNodeId }),
         role,
         name: String(node.name?.value ?? '').trim(),
         ...(typeof level === 'number' && { level }),

@@ -2,7 +2,7 @@ import type { Cause } from '../detect/findCause.ts';
 import type { Focused, Keyboard } from './types.ts';
 
 /** The control a search could not reach, and everything it did reach instead. */
-export type Missed = { name: string; visited: Set<number> };
+export type Missed = { role: string; name: string; visited: Set<number> };
 
 /** The shop stopped the customer. */
 export class Blocked extends Error {
@@ -42,6 +42,7 @@ async function tabUntil(
     if (matches(focused, target)) return focused;
     if (seen.has(focused.id)) {
       throw new Blocked(`Tab never reached a ${target.role} named "${target.name}".`, {
+        role: target.role,
         name: target.name,
         visited: seen,
       });

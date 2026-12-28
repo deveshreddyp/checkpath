@@ -6,6 +6,7 @@ import { chromium } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runJourney } from '../src/journey/run.ts';
+import { readActions } from '../src/journey/saved.ts';
 
 let shop: ViteDevServer;
 let shopUrl: string;
@@ -61,6 +62,12 @@ describe('the keyboard journey', () => {
       html: '<div class="option">○ Standard delivery</div>',
       reason: 'A mouse can click it, but the keyboard cannot reach it.',
     });
+    expect(result.suggestedFix).toEqual({
+      before: '<div class="option">○ Standard delivery</div>',
+      after:
+        '<div class="option"><label><input type="radio" name="choice"> Standard delivery</label></div>',
+      retest: 'passed',
+    });
     expect(result.error).toBeUndefined();
   });
 
@@ -83,12 +90,14 @@ describe('the keyboard journey', () => {
     }
   });
 
-  it('is blocked at the cart when the button has no name, and blames nothing', async () => {
+  it('names a button that has no name, once a retest shows that naming it helps', async () => {
     const result = await run(`${shopUrl}?fault=unnamed-button`, 'unnamed');
 
     expect(result.status).toBe('blocked');
     expect(result.blockedAt?.task).toBe('Cart');
-    expect(result.blockedAt?.selector).toBeUndefined();
+    expect(result.blockedAt?.selector).toBe('main > button');
+    expect(result.suggestedFix?.after).toContain('aria-label="Checkout"');
+    expect(result.suggestedFix?.retest).toBe('passed');
   });
 
   it('is blocked after the email field when Tab is trapped, and blames nothing', async () => {
@@ -97,6 +106,23 @@ describe('the keyboard journey', () => {
     expect(result.status).toBe('blocked');
     expect(result.blockedAt?.task).toBe('Delivery method');
     expect(result.blockedAt?.selector).toBeUndefined();
+  });
+
+  it('replays a passed run without a model, on the good shop and the faulty one', async () => {
+    await run(shopUrl, 'record');
+    const replay = await readActions(join(outputDir, 'record', 'result.json'));
+
+    const again = (url: string, name: string) =>
+      runJourney({ url, goal: 'Buy one cup', outputDir: join(outputDir, name), replay });
+
+    const good = await again(shopUrl, 'replay-good');
+    expect(good.error).toBeUndefined();
+    expect(good.status).toBe('passed');
+    expect(good.actions).toEqual(replay);
+
+    const faulty = await again(`${shopUrl}?fault=delivery`, 'replay-faulty');
+    expect(faulty.status).toBe('blocked');
+    expect(faulty.suggestedFix?.retest).toBe('passed');
   });
 
   it('raises no alarm for a clickable card around a real radio button', async () => {

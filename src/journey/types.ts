@@ -7,6 +7,16 @@ export type Focused = {
   state?: string;
 };
 
+import type { TestValue } from './testData.ts';
+
+/** One thing a customer does. Saved actions can be replayed without a model. */
+export type Action = { task: string; name: string } & (
+  | { kind: 'activate'; role: 'button' | 'link' }
+  | { kind: 'choose' }
+  | { kind: 'check' }
+  | { kind: 'fill'; value: TestValue }
+);
+
 /** The only things a journey can do to a page. There is deliberately no mouse here. */
 export interface Keyboard {
   /** Returns the focused control after the key press, or null if nothing has focus. */
@@ -30,8 +40,12 @@ export type Result = {
   goal: string;
   status: 'passed' | 'blocked' | 'error';
   steps: Step[];
+  /** The actions that were completed, in order. */
+  actions: Action[];
   /** `selector` and `html` are present only when the guilty element was identified. */
   blockedAt?: { task: string; reason: string; selector?: string; html?: string };
+  /** `retest` says whether the journey got past this step with the fix applied. */
+  suggestedFix?: { before: string; after: string; retest: 'passed' | 'failed'; detail?: string };
   error?: string;
   /** Present when a model steered the journey. */
   ai?: { calls: number; costUsd: number };
