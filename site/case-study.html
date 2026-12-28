@@ -8,11 +8,16 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header><nav aria-label="Site"><a href="./">Checkpath home</a> ·
-  <a href="https://github.com/muddasir03/checkpath">Code on GitHub</a></nav></header>
-<main id="main">
-  <h1>Case study: testing a checkout the way a blind customer uses it</h1>
-
+<header class="hero"><div class="wrap">
+  <nav aria-label="Site">
+    <a class="brand" href="./">Checkpath</a>
+    <a href="report/report.html">Sample report</a>
+    <a href="https://github.com/muddasir03/checkpath">GitHub</a>
+  </nav>
+  <h1>Testing a checkout the way a blind customer uses it</h1>
+  <p>A case study: what was built, what went wrong and what was measured.</p>
+</div></header>
+<main id="main" class="wrap">
   <h2>The problem</h2>
   <p>A checkout can look perfect and still be impossible to finish. A delivery option drawn as a
   plain box works with a mouse, but the <kbd>Tab</kbd> key never reaches it and a screen reader
@@ -85,6 +90,7 @@
     <li>Embedded frames, such as many card widgets, and closed web components cannot be read.</li>
     <li>It works in English only. On another language it may not recognise an order button, so it
       belongs on test shops that cannot take a real order.</li>
+    <li>Menus and tabs moved through with arrow keys can cause a false <em>blocked</em>.</li>
     <li>With the model, fields that have no name are missed. The run ends in <em>error</em>.</li>
     <li>The element responsible is named for only about half of the planted faults.</li>
     <li>The practice shop is small and our own. Only one outside shop has been tried, on one path.</li>
@@ -92,7 +98,7 @@
     <li>No blind person has tested the tool or its report yet.</li>
     <li>A pass does not mean a site is accessible or meets any law.</li>
   </ul>
-  <p><a href="https://github.com/muddasir03/checkpath#limitations">The full list of limitations</a></p>
+  <p><a href="https://github.com/muddasir03/checkpath/blob/main/docs/LIMITATIONS.md">The full list of limitations</a></p>
 
   <h2>A bug found after finishing</h2>
   <p>While writing down the limits, a check showed that a reachable button inside a web component
@@ -103,6 +109,6 @@
   <p>Test with blind shoppers, try more shops with their owners' written permission, and report
   unnamed form fields as barriers. <a href="https://github.com/muddasir03/checkpath/blob/main/CONTRIBUTING.md">Help is welcome</a>.</p>
 </main>
-<footer><p>Built by Muddasar Hussain.</p></footer>
+<footer class="wrap"><p>Built by Muddasar Hussain.</p></footer>
 </body>
 </html>

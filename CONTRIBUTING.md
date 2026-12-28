@@ -33,6 +33,8 @@ npm test
 3. Run `npm run typecheck` and `npm test`. If you changed how results are decided, also run
    `npm run measure` while `npm run shop` is running.
 4. Open a pull request that says what problem it solves.
+5. The maintainer reviews it. Nothing is merged into `main` without their approval and passing
+   tests.
 
 ## Rules that keep the tool safe
 

@@ -9,20 +9,22 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header>
+<header class="hero"><div class="wrap">
   <nav aria-label="Site">
-    <a href="case-study.html">Case study</a> ·
-    <a href="report/report.html">Sample report</a> ·
-    <a href="https://github.com/muddasir03/checkpath">Code on GitHub</a>
+    <a class="brand" href="./">Checkpath</a>
+    <a href="case-study.html">Case study</a>
+    <a href="report/report.html">Sample report</a>
+    <a href="https://github.com/muddasir03/checkpath">GitHub</a>
   </nav>
-</header>
-<main id="main">
   <h1>Can a blind customer finish your checkout?</h1>
   <p>Many blind people shop with a screen reader and a keyboard. If one control only works
   with a mouse, they cannot buy. <strong>Checkpath</strong> tries to buy something using only
   the keyboard. When it gets stuck, it names the step, and where it can, the element in the way.</p>
-
-  <h2>Watch it</h2>
+  <a class="button primary" href="#watch">Watch the demo</a>
+  <a class="button" href="#try">Try it yourself</a>
+</div></header>
+<main id="main" class="wrap">
+  <h2 id="watch">Watch it</h2>
   <video controls preload="metadata" poster="poster.png" width="960" height="640" aria-describedby="about-video">
     <source src="demo.webm" type="video/webm">
     Your browser cannot play this video. <a href="demo.webm">Download it</a>, or read the transcript.
@@ -35,27 +37,31 @@
     </ol>
   </details>
 
-  <h2>Try it with your own keyboard</h2>
+  <h2 id="try">Try it with your own keyboard</h2>
   <p>This practice shop has faults that can be switched on. Press <kbd>Tab</kbd> to move,
   <kbd>Enter</kbd> to press, <kbd>Space</kbd> to tick and the arrow keys to choose. Leave the
   mouse alone. Nothing is sold and nothing you type is sent anywhere.</p>
-  <ul>
-    <li><a href="demo/">The shop with nothing wrong</a>: you can reach payment.</li>
-    <li><a href="demo/?fault=delivery">A delivery choice that needs a mouse</a></li>
-    <li><a href="demo/?fault=unnamed-button">A button with no name</a></li>
-    <li><a href="demo/?fault=keyboard-trap">A field the keyboard cannot leave</a></li>
-    <li><a href="demo/?fault=hidden-button">A button hidden from screen readers</a>: it looks and
-      behaves normally unless you use a screen reader.</li>
+  <ul class="cards">
+    <li><a href="demo/">The shop with nothing wrong</a><span>You can reach payment.</span></li>
+    <li><a href="demo/?fault=delivery">A delivery choice that needs a mouse</a><span>Tab skips both options.</span></li>
+    <li><a href="demo/?fault=unnamed-button">A button with no name</a><span>Only an icon, so nothing is read out.</span></li>
+    <li><a href="demo/?fault=keyboard-trap">A field the keyboard cannot leave</a><span>Tab does nothing in it.</span></li>
+    <li><a href="demo/?fault=hidden-button">A button hidden from screen readers</a><span>It looks and behaves normally unless you use one.</span></li>
   </ul>
 
   <h2>What has been measured</h2>
-  <p>On the practice shop, with a small model running on a laptop, Checkpath reported 8 of 10
-  planted faults, raised no false alarms and passed the correct shop 10 times out of 10. It has
-  also completed the checkout of one open-source shop, Spree. The
+  <p>On the practice shop, with a small model running on a laptop:</p>
+  <ul class="stats">
+    <li><b>8 of 10</b><span>planted faults reported</span></li>
+    <li><b>0</b><span>false alarms</span></li>
+    <li><b>10 of 10</b><span>runs of the correct shop passed</span></li>
+  </ul>
+  <p>It has also completed the checkout of one open-source shop, Spree. The
   <a href="case-study.html">case study</a> explains what failed on the way.</p>
   <p class="note">Checkpath tests one path through a shop with a keyboard. A pass does not mean
   a site is accessible or meets any law, and it is no substitute for testing with blind people.</p>
 </main>
-<footer><p>Built by Muddasar Hussain. Open source under the MIT license.</p></footer>
+<footer class="wrap"><p>Built by Muddasar Hussain. Open source under the MIT license.
+<a href="https://github.com/muddasir03/checkpath/blob/main/CONTRIBUTING.md">Help is welcome</a>.</p></footer>
 </body>
 </html>
