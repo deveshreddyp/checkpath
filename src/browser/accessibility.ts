@@ -21,6 +21,7 @@ async function readElement(cdp: CDPSession, objectId: string): Promise<Focused> 
     role: String(entry?.role?.value ?? ''),
     name: String(entry?.name?.value ?? ''),
     ...(state && { state }),
+    ...(entry?.role?.value === 'combobox' && { value: String(entry.value?.value ?? '') }),
   };
 }
 

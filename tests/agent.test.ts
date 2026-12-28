@@ -5,7 +5,8 @@ import { createServer, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { claude, MODEL } from '../src/agent/claude.ts';
 import type { Decide, Decision } from '../src/agent/decision.ts';
-import { isPaymentPage, type Limits } from '../src/agent/runAgent.ts';
+import type { Limits } from '../src/agent/runAgent.ts';
+import { isPaymentPage } from '../src/journey/payment.ts';
 import { runJourney } from '../src/journey/run.ts';
 
 let shop: ViteDevServer;
@@ -58,7 +59,7 @@ const run = (decide: Decide, query = '', limits?: Partial<Limits>) =>
     url: shopUrl + query,
     goal: 'Buy one cup',
     outputDir: join(outputDir, 'run'),
-    agent: { decide, ...(limits && { limits }) },
+    agent: { decide, limits: { patienceMs: 500, ...limits } },
   });
 
 describe('a journey steered by a model', () => {

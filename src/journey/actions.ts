@@ -17,7 +17,7 @@ export class Blocked extends Error {
 }
 
 /** A safety limit, so a page that creates new controls forever cannot loop the tool. */
-export const MAX_TABS = 100;
+export const MAX_TABS = 300;
 
 type Target = { role: string; name: string };
 
@@ -53,6 +53,19 @@ async function tabUntil(
   }
   // Not a verdict about the shop: the tool stopped before it had searched everything.
   throw new Error(`Gave up after ${MAX_TABS} Tab presses looking for "${target.name}".`);
+}
+
+/** Moves focus to a control without using it. */
+export async function reach(keyboard: Keyboard, role: string, name: string) {
+  await tabUntil(keyboard, { role, name });
+}
+
+/** A native drop-down takes the typed name of an option, without being opened. */
+export async function selectOption(keyboard: Keyboard, name: string, option: string) {
+  await tabUntil(keyboard, { role: 'combobox', name });
+  const after = await keyboard.type(option);
+  // Not the shop's fault: it may be a list this tool does not know how to work.
+  if (after?.value !== option) throw new Error(`Could not choose "${option}" in "${name}".`);
 }
 
 export async function activate(keyboard: Keyboard, role: 'button' | 'link', name: string) {

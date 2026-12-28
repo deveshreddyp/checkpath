@@ -1,4 +1,4 @@
-import { activate, chooseRadio, fillIn, tickCheckbox } from './actions.ts';
+import { activate, chooseRadio, fillIn, selectOption, tickCheckbox } from './actions.ts';
 import { TEST_DATA } from './testData.ts';
 import type { Action, Keyboard } from './types.ts';
 
@@ -9,7 +9,9 @@ export const ORDERS =
 export const roleOf = (action: Action) =>
   action.kind === 'activate'
     ? action.role
-    : ({ choose: 'radio', check: 'checkbox', fill: 'textbox' } as const)[action.kind];
+    : ({ choose: 'radio', check: 'checkbox', fill: 'textbox', select: 'combobox' } as const)[
+        action.kind
+      ];
 
 /** The single place where an action becomes key presses. */
 export async function perform(keyboard: Keyboard, action: Action) {
@@ -17,5 +19,7 @@ export async function perform(keyboard: Keyboard, action: Action) {
   if (action.kind === 'activate') await activate(keyboard, action.role, action.name);
   else if (action.kind === 'choose') await chooseRadio(keyboard, action.name);
   else if (action.kind === 'check') await tickCheckbox(keyboard, action.name);
-  else await fillIn(keyboard, action.name, TEST_DATA[action.value]);
+  else if (action.kind === 'select') {
+    await selectOption(keyboard, action.name, TEST_DATA[action.value]);
+  } else await fillIn(keyboard, action.name, TEST_DATA[action.value]);
 }

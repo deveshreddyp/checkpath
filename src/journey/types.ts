@@ -5,6 +5,8 @@ export type Focused = {
   role: string;
   name: string;
   state?: string;
+  /** The chosen option of a drop-down. */
+  value?: string;
 };
 
 import type { TestValue } from './testData.ts';
@@ -14,7 +16,7 @@ export type Action = { task: string; name: string } & (
   | { kind: 'activate'; role: 'button' | 'link' }
   | { kind: 'choose' }
   | { kind: 'check' }
-  | { kind: 'fill'; value: TestValue }
+  | { kind: 'fill' | 'select'; value: TestValue }
 );
 
 /** The only things a journey can do to a page. There is deliberately no mouse here. */

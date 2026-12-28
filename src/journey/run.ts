@@ -2,15 +2,16 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium, errors, type CDPSession, type Page } from 'playwright';
 import type { Decide } from '../agent/decision.ts';
-import { DEFAULT_LIMITS, isPaymentPage, runAgent, Unproven, type Limits } from '../agent/runAgent.ts';
+import { DEFAULT_LIMITS, runAgent, Unproven, type Limits } from '../agent/runAgent.ts';
 import { createKeyboard } from '../browser/keyboard.ts';
 import { isLocal, refusal, stayLocal } from '../browser/safety.ts';
-import { readPage } from '../browser/snapshot.ts';
+import { settle } from '../browser/settle.ts';
 import { findCause, findUnnamedButton, type Cause } from '../detect/findCause.ts';
 import { applyPatch, suggestFix, type Patch } from '../fix/patch.ts';
 import { renderReport } from '../report/html.ts';
 import { Blocked, type Missed } from './actions.ts';
 import { finalPage, tasks } from './buyOneCup.ts';
+import { reachedPayment } from './payment.ts';
 import { perform, roleOf } from './perform.ts';
 import type { Action, Keyboard, Result } from './types.ts';
 
@@ -85,20 +86,22 @@ async function runSaved(
   onTask: (task: string) => void,
   onDone: (action: Action) => void,
 ) {
-  const settle = async () => {
-    await page.waitForLoadState('load');
-    await page.waitForTimeout(300);
-  };
   for (const action of actions) {
-    await settle();
+    const before = await settle(page, cdp);
+    const address = page.url();
     onTask(action.task);
-    const before = await readPage(cdp);
     try {
       await perform(keyboard, action);
     } catch (error) {
       if (!(error instanceof Blocked) || !error.missed) throw error;
       const role = roleOf(action);
-      const exists = before.some((n) => n.role === role && n.name === action.name);
+      const there = (nodes: typeof before) =>
+        nodes.some((n) => n.role === role && n.name === action.name);
+      const now = await settle(page, cdp);
+      if (page.url() !== address || (there(before) && !there(now))) {
+        throw new Error(`The page changed while looking for "${action.name}".`);
+      }
+      const exists = there(now);
       const cause = await explain(cdp, error.missed);
       // With no control and no cause, the shop has probably changed since the run.
       if (!exists && !cause) {
@@ -109,8 +112,7 @@ async function runSaved(
     }
     onDone(action);
   }
-  await settle();
-  if (!isPaymentPage(page.url(), await readPage(cdp))) {
+  if (!(await reachedPayment(page, keyboard, await settle(page, cdp)))) {
     throw new Blocked(`The "${finalPage}" page did not appear.`);
   }
 }

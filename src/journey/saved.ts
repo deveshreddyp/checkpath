@@ -6,7 +6,7 @@ function isAction(value: unknown): value is Action {
   const a = value as Record<string, unknown>;
   if (typeof a?.task !== 'string' || typeof a.name !== 'string') return false;
   if (a.kind === 'activate') return a.role === 'button' || a.role === 'link';
-  if (a.kind === 'fill') return typeof a.value === 'string' && Object.hasOwn(TEST_DATA, a.value);
+  if (a.kind === 'fill' || a.kind === 'select') return typeof a.value === 'string' && Object.hasOwn(TEST_DATA, a.value);
   return a.kind === 'choose' || a.kind === 'check';
 }
 

@@ -1,30 +1,23 @@
 import type { CDPSession, Page } from 'playwright';
+import { changes, settle } from '../browser/settle.ts';
 import { readPage, type Node } from '../browser/snapshot.ts';
 import { findCause, findUnnamedButton, type Cause } from '../detect/findCause.ts';
 import { Blocked } from '../journey/actions.ts';
+import { reachedPayment } from '../journey/payment.ts';
 import { ORDERS, perform } from '../journey/perform.ts';
 import type { Action, Keyboard } from '../journey/types.ts';
 import type { Decide, Decision } from './decision.ts';
 
-export type Limits = { maxActions: number; maxCostUsd: number };
+export type Limits = {
+  maxActions: number;
+  maxCostUsd: number;
+  /** How long to wait for a change before believing that the model is stuck. */
+  patienceMs?: number;
+};
 export const DEFAULT_LIMITS: Limits = { maxActions: 30, maxCostUsd: 0.1 };
 export type Usage = { calls: number; costUsd: number };
 
 const PAGE_LIMIT = 20_000;
-
-/**
- * Code, not the model, decides that payment has been reached. It is deliberately strict:
- * missing a payment page gives an error, but a wrong match would pass a broken shop.
- */
-export function isPaymentPage(url: string, nodes: Node[]): boolean {
-  return (
-    new URL(url).pathname.split('/').includes('payment') ||
-    nodes.some(
-      (n) =>
-        n.role === 'heading' && n.level === 1 && /^payment( method| details)?$/i.test(n.name),
-    )
-  );
-}
 
 export function describe(nodes: Node[]): string {
   return nodes
@@ -59,10 +52,14 @@ function toAction({ action, role, name, value, task }: Decision): Action | null 
   if (action === 'activate' && (role === 'button' || role === 'link')) {
     return { task, kind: 'activate', role, name };
   }
-  if (action === 'choose' && role === 'radio') return { task, kind: 'choose', name };
+  // Models also say "select" for a radio button, and there is only one thing it can mean.
+  if ((action === 'choose' || action === 'select') && role === 'radio') return { task, kind: 'choose', name };
   if (action === 'check' && role === 'checkbox') return { task, kind: 'check', name };
   if (action === 'fill' && role === 'textbox' && value !== 'none') {
     return { task, kind: 'fill', name, value };
+  }
+  if (action === 'select' && role === 'combobox' && (value === 'country' || value === 'state')) {
+    return { task, kind: 'select', name, value };
   }
   return null;
 }
@@ -81,11 +78,6 @@ type Session = {
   tryUnnamed: boolean;
 };
 
-async function settle(page: Page) {
-  await page.waitForLoadState('load');
-  await page.waitForTimeout(300);
-}
-
 /**
  * Lets the model steer until code sees the payment page. Returns normally on success,
  * throws Blocked only for a proven barrier, and any other error if the model got lost.
@@ -94,11 +86,18 @@ export async function runAgent(session: Session): Promise<void> {
   const { page, cdp, keyboard, goal, decide, limits, usage, onTask, onDone } = session;
   const history: string[] = [];
   let task = '';
+  /** The page as it was when a button or link was last pressed. */
+  let pressedOn: string | undefined;
 
   for (;;) {
-    await settle(page);
-    const nodes = await readPage(cdp);
-    if (isPaymentPage(page.url(), nodes)) return;
+    const nodes = await settle(page, cdp);
+    // Code, not the model, decides that payment has been reached.
+    if (await reachedPayment(page, keyboard, nodes)) return;
+    // Told only "done", a model will press a button that does nothing over and over.
+    if (pressedOn === page.url() + describe(nodes)) {
+      history.push(`${history.pop()}, but the page did not change. Something else is needed first`);
+    }
+    pressedOn = undefined;
 
     if (usage.calls >= limits.maxActions) {
       throw new Error(`Stopped after ${usage.calls} actions without reaching payment.`);
@@ -117,6 +116,10 @@ export async function runAgent(session: Session): Promise<void> {
     const reject = (why: string) => history.push(`${request}: not done, ${why}`);
 
     if (action === 'give_up') {
+      if (await changes(page, cdp, nodes, limits.patienceMs)) {
+        reject('the page had not finished loading');
+        continue;
+      }
       const ids = nodes.flatMap((n) => (n.role === 'button' && !n.name && !n.disabled && n.id ? [n.id] : []));
       const cause = session.tryUnnamed ? await findUnnamedButton(cdp, ids) : null;
       if (cause) throw new Unproven(cause, task);
@@ -132,7 +135,7 @@ export async function runAgent(session: Session): Promise<void> {
       reject('it is disabled');
       continue;
     }
-    if (!control && controls.some((n) => ['button', 'link', 'radio', 'checkbox', 'textbox'].includes(n.role))) {
+    if (!control && controls.some((n) => ['button', 'link', 'radio', 'checkbox', 'textbox', 'combobox'].includes(n.role))) {
       reject(`it is a ${controls[0]!.role}, not a ${role}`);
       continue;
     }
@@ -142,12 +145,28 @@ export async function runAgent(session: Session): Promise<void> {
       reject('it is not a valid action');
       continue;
     }
+    // The model takes a while to answer, and the page may have moved on meanwhile.
+    const stillThere = async () =>
+      (await readPage(cdp)).some((n) => n.name === name && n.role === role);
+    if (control && !(await stillThere())) {
+      reject('the page changed before it could be done');
+      continue;
+    }
+    const address = page.url();
     try {
+      const shown = address + describe(nodes);
       await perform(keyboard, next);
+      if (next.kind === 'activate') pressedOn = shown;
       history.push(`${request}: done`);
       onDone(next);
     } catch (error) {
       if (!(error instanceof Blocked) || !error.missed) throw error;
+      // Never blame the shop using an old reading: the page must still be the one searched.
+      await settle(page, cdp);
+      if (page.url() !== address || (control && !(await stillThere()))) {
+        reject('the page changed while searching');
+        continue;
+      }
       const cause = await findCause(cdp, name, error.missed.visited);
       // Proof needed: a real control Tab cannot reach, or something only a mouse can use.
       // Without either, the model probably asked for something that is not a control.

@@ -1,7 +1,7 @@
 import { TEST_DATA, type TestValue } from '../journey/testData.ts';
 
-export const ACTIONS = ['activate', 'choose', 'check', 'fill', 'give_up'] as const;
-export const ROLES = ['button', 'link', 'radio', 'checkbox', 'textbox', 'none'] as const;
+export const ACTIONS = ['activate', 'choose', 'check', 'fill', 'select', 'give_up'] as const;
+export const ROLES = ['button', 'link', 'radio', 'checkbox', 'textbox', 'combobox', 'none'] as const;
 
 export type Decision = {
   action: (typeof ACTIONS)[number];
@@ -23,9 +23,11 @@ next action.
 - activate: press a button or follow a link.
 - choose: select a radio button. check: tick a checkbox.
 - fill: type test details into a textbox. Set value to the kind of detail.
+- select: choose a country or state in a combobox. Set value to country or state.
 - give_up: you cannot see any way to continue.
 
-Copy names exactly from the page. Complete required fields and choices before continuing.
+Copy names exactly from the page. Complete required fields, choices and agreements before
+continuing. Buy as a guest: do not sign in, create an account or use a wishlist.
 If something on the page is evidently a choice or a control but is listed only as
 StaticText, still ask for it, with the role it ought to have and its text as the name.
 Never place an order or pay. Set task to a few words describing this step of the purchase.

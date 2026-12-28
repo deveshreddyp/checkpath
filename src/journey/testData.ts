@@ -5,9 +5,11 @@ export const TEST_DATA = {
   'last name': 'Customer',
   'full name': 'Test Customer',
   address: '1 Test Street',
-  city: 'Berlin',
-  postcode: '10115',
-  phone: '030 0000000',
+  city: 'New York',
+  state: 'New York',
+  country: 'United States',
+  postcode: '10001',
+  phone: '212 555 0100',
 } as const;
 
 export type TestValue = keyof typeof TEST_DATA;

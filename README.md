@@ -43,7 +43,11 @@ that screen readers depend on.
 
 ## Status
 
-Early development. Parts 1 to 4 of 6 are complete.
+Early development. Parts 1 to 5 of 6 are done.
+
+**The main goal is not yet met.** Checkpath is meant to tell whether a blind customer can
+get through a real shop's checkout. It does this on the included demo shop, but on the one
+real shop tried so far it could not reach the payment page, so it has no answer there.
 
 | Part | Work | Status |
 |---|---|---|
@@ -51,11 +55,10 @@ Early development. Parts 1 to 4 of 6 are complete.
 | 2 | Name the element that causes the block | Done |
 | 3 | AI agent for shops without a written script | Done, tried on the demo shop only |
 | 4 | Suggest a fix, repeat the test, replay | Done |
-| 5 | Test on an open-source shop | Planned |
+| 5 | Test on an open-source shop | Tested: the checkout was not completed |
 | 6 | Video, live page and case study | Planned |
 
-So far it has been tried only on the included demo shop. How well it handles a real shop
-is not yet known.
+See [the Spree test](#test-on-a-real-shop-spree) for what happened.
 
 ## Try it
 
@@ -131,7 +134,7 @@ npm run checkpath -- run "http://localhost:5173/" --ai claude
 
 | Model | Correct demo shop | Delivery fault | Time per run |
 |---|---|---|---|
-| `qwen3:14b` on an Apple M5, 16 GB | 10 of 10 passed | 3 of 3 blocked | 22 to 32 s |
+| `qwen3:14b` on an Apple M5, 16 GB | 3 of 3 passed | 1 of 1 blocked | 33 to 37 s passed, 100 s blocked |
 | Claude Haiku 5.5 | Not yet measured | Not yet measured | Not yet measured |
 
 These runs use the demo shop only, with the model set to give its most predictable
@@ -162,6 +165,31 @@ shop it has not been tried on.
 Checkpath opens only addresses on your own computer, and also refuses redirects and
 links that lead elsewhere. For another website, add `--i-have-permission`, and only if
 its owner has agreed in writing.
+
+## Test on a real shop (Spree)
+
+[Spree](https://spreecommerce.org) with its Next.js storefront, run on the same computer
+with the local model.
+
+| Run | Result | What happened |
+|---|---|---|
+| First, tool unchanged | `blocked`, **false alarm** | The page changed while the model was thinking, and the tool blamed the shop |
+| Last | `error` | Filled the delivery form but never the email, then kept asking to press "Place Order" until the action limit |
+
+The first run led to these fixes: wait for the page to settle, never judge from an old
+reading of the page, work dropdown lists, recognise a one-page checkout without pressing
+the order button, read the page in its real order, and look again before believing the
+model is stuck.
+
+What is still not known or not working:
+
+- No run has reached payment on Spree, so it is not known whether a blind customer can.
+- The free local model misses fields on a long one-page checkout.
+- Claude has not been measured, here or on the demo shop.
+- Two later changes, to how the model's requests are handled, have not been run on Spree.
+
+Two changes were made to the test shop: a United States market was added, because the
+sample products had no prices in the default one, and it ran in development mode.
 
 ## How it works
 
