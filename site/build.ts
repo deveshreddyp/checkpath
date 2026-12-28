@@ -15,7 +15,7 @@ const shop = {
 
 await rm(path('../dist'), { recursive: true, force: true });
 await build(shop);
-for (const file of ['index.html', 'case-study.html', 'style.css', 'demo.webm', 'poster.png']) {
+for (const file of ['index.html', 'case-study.html', 'story.html', 'style.css', 'demo.webm', 'poster.png']) {
   await cp(path(file), path(`../dist/${file}`));
 }
 

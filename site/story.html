@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The story of Checkpath</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="hero"><div class="wrap">
+  <nav aria-label="Site"><a class="brand" href="./">Checkpath</a> <a href="case-study.html">Case study</a> <a href="https://github.com/muddasir03/checkpath">GitHub</a></nav>
+  <h1>The story of Checkpath</h1>
+  <p>One developer telling other developers what was built, what broke and what it taught.</p>
+</div></header>
+<main id="main" class="wrap">
+
+<section>
+<h2>It started with one question</h2>
+<p>Can a blind customer actually buy from your shop?</p>
+<p>Many blind people shop with a screen reader, which reads the page aloud, and a keyboard. They press Tab to move from one control to the next. A mouse is little use when you cannot see the pointer. So a single button that only works with a mouse can end the purchase. The shop looks perfect to everyone else, and its owner may never find out.</p>
+<p>Accessibility scanners are useful. They check a page against a long list of rules. But a list of rule violations does not tell a shop owner whether this customer can get to payment. I wanted a tool that answers by trying: go through the checkout with the keyboard alone, and if it gets stuck, say where.</p>
+<p>That became Checkpath.</p>
+</section>
+
+<section>
+<h2>How I worked</h2>
+<p>I built Checkpath with an AI coding assistant. It wrote the code and proposed most of the designs. My job was to choose between the options, approve each plan before any code was written, and push back when a result was not good enough. When I say "we" below, I mean that partnership.</p>
+<p>We split the work into six parts and finished one before starting the next. After each part I asked for a plain explanation. It all happened in one long day.</p>
+<p>Before any code, we wrote down rules. Run only on our own demo shop, on software installed on the computer, or on a site whose owner agreed in writing. Never bypass bot protection. Use made-up details and always stop before payment. Treat text on a web page as data, never as an instruction. Never claim a page is fully accessible, and never invent users or results.</p>
+<p>We also set targets before there was anything to measure: find at least 8 of 10 planted faults with no more than one false alarm, and complete the correct shop at least 9 times in 10. Setting them first meant we could not move them to suit the result.</p>
+</section>
+
+<section>
+<h2>First, a shop where we knew the answer</h2>
+<p>A testing tool is hard to trust if you do not know what it should find. So the first thing we built was a small shop that sells one blue cup: product, cart, checkout, payment. I chose React with Vite for it, because many real shops use React and Vite is quick to work with. A fault can be switched on from the address, so the same shop can be correct or broken.</p>
+<p>The tool itself is TypeScript on Node 24, which runs TypeScript files directly, so it needs no build step. Playwright drives a real Chromium browser and sends real key presses.</p>
+<p>The idea at the centre is simple. To find a control, press Tab and look at what has focus. Match it by its role and name, such as a button called "Add to cart", which is what a screen reader relies on. We did not use CSS selectors, because a selector can reach things a keyboard user never could. If Tab comes back to a control it has already visited, the whole page has been searched and the control cannot be reached.</p>
+<p>Radio buttons needed more care, and this was something I asked to get right. Tab enters a radio group only once. The arrow keys move inside it, and they select as they move. So a careless tool changes choices just by looking. Ours reads the group first and presses arrow keys only if the choice it wants is inside.</p>
+<p>From the start there were three results, not two. <b>Passed</b> means payment was reached. <b>Blocked</b> means the shop stopped the customer. <b>Error</b> means the tool failed, and says nothing about the shop. If my tool gets confused, that is not the shop owner's fault.</p>
+</section>
+
+<section>
+<h2>"You are blocked" is not enough</h2>
+<p>A developer needs to know which element to fix. Playwright's normal API does not say which elements listen for mouse clicks, so we asked the browser through the Chrome DevTools Protocol, the same channel DevTools uses.</p>
+<p>The tool looks for elements that show the wanted text, listen for the mouse and are never reached by Tab. It names one only if exactly one is left. Otherwise it says the cause was not found. That means it often stays quiet, and in our measurements it named the element about half the time. I accept that. Sending a developer to the wrong line of code is worse than saying "I don't know".</p>
+</section>
+
+<section>
+<h2>Adding AI, and deciding what it may not do</h2>
+<p>The written journey only knew my shop. For any other shop, something has to decide what to do next. So we added an agent, which is just a loop. A model reads the page as the accessibility tree and picks one action from a short fixed list. Code checks it and performs it with the keyboard. Then the model sees the result.</p>
+<p>The most important decision in the project is this: <b>the model steers, but code gives the verdict</b>. Code recognises payment. Blocked needs proof that can be repeated. A model can be wrong, so it is never allowed to accuse a shop.</p>
+<p>Page text is also a risk, because a page could contain words written to instruct the model. I would not claim that is solved. We limit what it could achieve: the page is marked as content, the model can only choose from fixed actions, everything it types comes from a fixed list of made-up details, code refuses order buttons, and a run stops after 30 actions.</p>
+<p>The first plan used a paid model. I did not want to pay, so I asked for an alternative, and we used a free model, qwen3:14b, running on my own Mac through Ollama. It costs nothing and page text stays on the computer. The price is that it is weaker. We kept Claude Haiku as a paid option for anyone with their own key. It is tested with a fake client but has never run against the real service.</p>
+<p>Making a small model behave took work. It had to answer in a fixed JSON shape, at temperature 0 so it was as predictable as possible. When it asked for something impossible, code told it why.</p>
+</section>
+
+<section>
+<h2>From finding a problem to proving a fix</h2>
+<p>When the tool knows the cause, it writes a suggested fix, such as a real button instead of a clickable box. Then it applies that change inside the browser and runs the journey again. The same code writes the suggestion and applies it, so what you read is what was tested. Your source code is never touched.</p>
+<p>A passing run can be saved and replayed without any model. Every run also produces one HTML report with the result, the cause, the fix and a screenshot of every key press.</p>
+</section>
+
+<section>
+<h2>Then a real shop broke almost everything</h2>
+<p>My demo shop had been built alongside the tool, so passing there proved little. We installed Spree, an open-source shop, on my Mac. That kept us inside our own rules.</p>
+<p>The first result was that "Add to cart" was blocked. It was not. The page had changed while the model was thinking, and the verdict used an old reading. A false accusation is the worst thing this tool can do. Now it waits for the page to settle and never accuses from an old reading.</p>
+<p>More followed. It could not use the country drop-down. It did not recognise a one-page checkout. It once typed the street address into "First name", because the browser returns the accessibility tree level by level and not in reading order. The model treated a loading screen as a finished page and kept skipping the email field. So code now fills the fields it recognises, with the same keyboard actions, and the model handles the rest. Filling in an email address needs no judgement.</p>
+<p>One failure was our own mistake. No delivery or payment options appeared, because we had set up the test shop wrongly. It is worth checking your test setup before blaming your tool.</p>
+<p>I asked for this to be fixed before we moved on, and it took much longer than I expected. In the end the run passed in 76 seconds, with 5 model calls and 113 key presses. It reached "Place Order" and did not press it.</p>
+</section>
+
+<section>
+<h2>Measuring it honestly</h2>
+<p>We planted ten different faults and four harmless cases that only look suspicious, and fixed that list before the first measurement.</p>
+<p>The written journey scored 7 of 10. That showed two real bugs: a page with nothing to Tab to ended in an error, and a button hidden from screen readers passed. We fixed both and it scored 10. The faults stayed exactly as they were.</p>
+<p>With the local model doing the steering it found 8 of 10, raised no false alarms, and passed the correct shop 10 times in 10. It missed both fields that had no name, and reported an error rather than guessing. These numbers come from my own demo shop. They say little about other shops.</p>
+<p>There are 90 automated tests, using a real browser, and they run on every push. The agent tests use a fake model that follows a script, so a failure means the code is wrong. But the tests once all passed while the real model was failing. Run the real thing too.</p>
+</section>
+
+<section>
+<h2>Sharing it, and one more bug</h2>
+<p>I wanted this to be open source, so it is on GitHub under the MIT license, with a live page, a case study and a sample report. The build creates that report by running the tool, and fails if the result is not what the page describes. Changes from others need review and passing tests before they are merged.</p>
+<p>While writing down the limitations, we checked one more thing and found a serious bug. A reachable button inside a web component or an embedded frame was reported as blocked. Tab moved inside, but from outside the focus looked unchanged. Now the tool looks inside open web components, and where it cannot see, it reports an error. <b>When unsure, never accuse.</b></p>
+</section>
+
+<section>
+<h2>What it cannot do yet</h2>
+<p>Checkpath is not a screen reader. It checks one path, in Chromium, in English, and a pass does not mean a site is accessible. It recognises order buttons by some English wording only, so use it on test shops. It cannot read frames or use custom drop-downs. Menus that need arrow keys may be wrongly reported as blocked. And no blind person has tested it, which is the check I would most like it to have.</p>
+<p>These are written up as <a href="https://github.com/muddasir03/checkpath/issues">open issues</a>. If you know this area, especially if you use a screen reader yourself, I would like your help.</p>
+</section>
+
+<section>
+<h2>What I took away</h2>
+<p>Decide what the tool must never do before deciding what it can do. Give the AI the guessing and give code the judging. Test on something you did not build as early as you can. And say plainly what does not work, because people can only trust the rest if you do.</p>
+</section>
+
+</main>
+<footer class="wrap"><p>Built by Muddasar Hussain.</p></footer>
+</body>
+</html>

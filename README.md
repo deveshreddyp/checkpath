@@ -4,6 +4,7 @@
 
 **[Live page](https://muddasir03.github.io/checkpath/)** ·
 **[Case study](https://muddasir03.github.io/checkpath/case-study.html)** ·
+**[The story](https://muddasir03.github.io/checkpath/story.html)** ·
 **[Sample report](https://muddasir03.github.io/checkpath/report/report.html)** ·
 **[Contribute](#contributing)** ·
 **[Limitations](#limitations)**
