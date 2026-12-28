@@ -69,12 +69,45 @@ async function tabUntil(
     }
     if (seen.has(focused.id)) throw missed();
     seen.add(focused.id);
-    const found = await visit?.(focused, seen);
+    const found = (await visit?.(focused, seen)) ?? (await arrowUntil(keyboard, focused, target));
     if (found) return found;
   }
   if (unseen) missed();
   // Not a verdict about the shop: the tool stopped before it had searched everything.
   throw new Error(`Gave up after ${MAX_TABS} Tab presses looking for "${target.name}".`);
+}
+
+/**
+ * Search only a widget known to contain the requested role and name. Arrow keys
+ * can change selection, so never explore an unrelated widget. Try both directions
+ * to support a group that stops at its ends instead of wrapping.
+ */
+async function arrowUntil(keyboard: Keyboard, entry: Focused, target: Target): Promise<Focused | null> {
+  const group = await keyboard.arrowGroup();
+  if (!group || !group.choices.some((choice) => matches(choice, target))) return null;
+  const ids = new Set(group.choices.map((choice) => choice.id));
+  const keys = group.direction === 'vertical' ? ['ArrowDown', 'ArrowUp'] : ['ArrowRight', 'ArrowLeft'];
+  let current = entry;
+  for (const key of keys) {
+    const walked = new Set([current.id]);
+    for (let count = 0; count < Math.min(ids.size, MAX_TABS); count++) {
+      // Do not adjust a value or caret while trying to move to another item.
+      if (['textbox', 'searchbox', 'combobox', 'spinbutton', 'slider'].includes(current.role)) {
+        throw new Error(`Cannot safely navigate the arrow-key widget to "${target.name}".`);
+      }
+      const next = await keyboard.press(key);
+      if (!next || !ids.has(next.id)) {
+        throw new Error(`Arrow navigation left the widget while looking for "${target.name}".`);
+      }
+      if (matches(next, target)) return next;
+      current = next;
+      if (walked.has(next.id)) break;
+      walked.add(next.id);
+    }
+  }
+  // We know this widget contains the requested control but cannot be certain
+  // how its keyboard interaction works. This is not evidence of a blocked shop.
+  throw new Error(`Could not navigate the arrow-key widget to "${target.name}".`);
 }
 
 /** Moves focus to a control without using it. */
