@@ -29,7 +29,7 @@ function matches(focused: Focused, target: Target): boolean {
 /**
  * Presses Tab until the target has focus. Gives up as blocked when Tab returns to a
  * control it has already visited, because the whole page has then been searched.
- * `visit` may search further from a control, and returns true if it found the target.
+ * `visit` may search further from a control and return the target if it found it.
  */
 async function tabUntil(
   keyboard: Keyboard,
@@ -39,9 +39,12 @@ async function tabUntil(
   const seen = new Set<number>();
   /** Set once Tab has gone somewhere this tool cannot read, so it cannot rule the control out. */
   let unseen = false;
+  // A later Tab stop may have the same role and name as an unreachable widget item.
+  let arrowError: Error | undefined;
   const missed = () => {
+    if (arrowError) return arrowError;
     if (unseen) {
-      throw new Error(
+      return new Error(
         `Could not find a ${target.role} named "${target.name}". It may be inside an embedded frame, which this tool cannot read.`,
       );
     }
@@ -70,9 +73,13 @@ async function tabUntil(
     if (seen.has(focused.id)) throw missed();
     seen.add(focused.id);
     const found = (await visit?.(focused, seen)) ?? (await arrowUntil(keyboard, focused, target));
+    if (found instanceof Error) {
+      arrowError ??= found;
+      continue;
+    }
     if (found) return found;
   }
-  if (unseen) missed();
+  if (unseen || arrowError) throw missed();
   // Not a verdict about the shop: the tool stopped before it had searched everything.
   throw new Error(`Gave up after ${MAX_TABS} Tab presses looking for "${target.name}".`);
 }
@@ -80,9 +87,10 @@ async function tabUntil(
 /**
  * Search only a widget known to contain the requested role and name. Arrow keys
  * can change selection, so never explore an unrelated widget. Try both directions
- * to support a group that stops at its ends instead of wrapping.
+ * to support a group that stops at its ends instead of wrapping. Return expected
+ * navigation errors so Tab can continue. Browser failures still throw.
  */
-async function arrowUntil(keyboard: Keyboard, entry: Focused, target: Target): Promise<Focused | null> {
+async function arrowUntil(keyboard: Keyboard, entry: Focused, target: Target): Promise<Focused | Error | null> {
   const group = await keyboard.arrowGroup();
   if (!group || !group.choices.some((choice) => matches(choice, target))) return null;
   const ids = new Set(group.choices.map((choice) => choice.id));
@@ -93,11 +101,11 @@ async function arrowUntil(keyboard: Keyboard, entry: Focused, target: Target): P
     for (let count = 0; count < Math.min(ids.size, MAX_TABS); count++) {
       // Do not adjust a value or caret while trying to move to another item.
       if (['textbox', 'searchbox', 'combobox', 'spinbutton', 'slider'].includes(current.role)) {
-        throw new Error(`Cannot safely navigate the arrow-key widget to "${target.name}".`);
+        return new Error(`Cannot safely navigate the arrow-key widget to "${target.name}".`);
       }
       const next = await keyboard.press(key);
       if (!next || !ids.has(next.id)) {
-        throw new Error(`Arrow navigation left the widget while looking for "${target.name}".`);
+        return new Error(`Arrow navigation left the widget while looking for "${target.name}".`);
       }
       if (matches(next, target)) return next;
       current = next;
@@ -107,7 +115,7 @@ async function arrowUntil(keyboard: Keyboard, entry: Focused, target: Target): P
   }
   // We know this widget contains the requested control but cannot be certain
   // how its keyboard interaction works. This is not evidence of a blocked shop.
-  throw new Error(`Could not navigate the arrow-key widget to "${target.name}".`);
+  return new Error(`Could not navigate the arrow-key widget to "${target.name}".`);
 }
 
 /** Moves focus to a control without using it. */

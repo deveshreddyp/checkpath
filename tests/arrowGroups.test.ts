@@ -49,6 +49,23 @@ describe('roving tabindex widgets', () => {
       expect(keys).toContain('ArrowLeft');
     } finally { await page.close(); }
   });
+  it('tabs to a later Checkout button when arrows cannot reach the toolbar one', async () => {
+    const page = await browser.newPage();
+    try {
+      await page.setContent(`
+        <div role="toolbar">
+          <button tabindex="0">First</button>
+          <button tabindex="-1">Checkout</button>
+        </div>
+        <button id="checkout">Checkout</button>
+      `);
+      const keys: string[] = [];
+      const keyboard = createKeyboard(page, await page.context().newCDPSession(page), async key => { keys.push(key); });
+      await activate(keyboard, 'button', 'Checkout');
+      expect(keys).toEqual(['Tab', 'ArrowRight', 'ArrowLeft', 'Tab', 'Enter']);
+      expect(await page.evaluate(() => document.activeElement?.id)).toBe('checkout');
+    } finally { await page.close(); }
+  });
   it('does not press arrow keys on an editable control', async () => {
     const page = await browser.newPage();
     try {
@@ -58,7 +75,8 @@ describe('roving tabindex widgets', () => {
       const error = await reach(keyboard, 'button', 'Target').catch((error: unknown) => error);
       expect(error).toBeInstanceOf(Error);
       expect(error).not.toBeInstanceOf(Blocked);
-      expect(keys).toEqual(['Tab']);
+      expect(keys.length).toBeGreaterThan(1);
+      expect(keys.every(key => key === 'Tab')).toBe(true);
       expect(await page.getByRole('spinbutton').inputValue()).toBe('3');
     } finally { await page.close(); }
   });
@@ -70,11 +88,13 @@ describe('roving tabindex widgets', () => {
     } finally { await page.close(); }
   });
   it('does not label an uncertain arrow interaction as blocked', async () => {
-    const { page, keyboard } = await open('toolbar', 'horizontal', 'button', 'ArrowUp');
+    const { page, keyboard, keys } = await open('toolbar', 'horizontal', 'button', 'ArrowUp');
     try {
       const error = await reach(keyboard, 'button', 'Target').catch((error: unknown) => error);
       expect(error).toBeInstanceOf(Error);
       expect(error).not.toBeInstanceOf(Blocked);
+      expect(String(error)).toContain('Could not navigate the arrow-key widget');
+      expect(keys.slice(keys.indexOf('ArrowLeft') + 1)).toContain('Tab');
     } finally { await page.close(); }
   });
 });
